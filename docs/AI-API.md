@@ -387,10 +387,11 @@ Content-Type: application/json
 | HTTP | code | 含义 |
 | --- | --- | --- |
 | 400 | `INVALID_JSON` / `MISSING_*` | 请求格式或参数错误 |
+| 400 | `BAD_PATH` / `OUTSIDE_WORKSPACE` / `NOT_FILE` | 路径非法或越出工作区 |
 | 401 | `UNAUTHORIZED` | 缺少/失效令牌 |
 | 403 | `FORBIDDEN_SCOPE` | 当前会话没有该权限 |
 | 404 | `NOT_FOUND` / `LOGIN_NOT_FOUND` | 路径或登录请求不存在 |
-| 409 | `NO_WORKSPACE` / `DIRTY_BUFFER` / `NO_ACTIVE_FILE` / `MODE_RESTRICTED` | 状态冲突 |
+| 409 | `NO_WORKSPACE` / `DIRTY_BUFFER` / `NO_ACTIVE_FILE` / `MODE_RESTRICTED` / `ALREADY_EXISTS` | 状态冲突 |
 | 413 | `BODY_TOO_LARGE` | 请求体超过 8 MB |
 | 429 | `TOO_MANY_LOGIN_REQUESTS` | 待审批登录过多 |
 | 500 | `INTERNAL` | 未预期错误 |

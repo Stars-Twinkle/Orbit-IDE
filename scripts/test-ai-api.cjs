@@ -29,12 +29,20 @@ const { AIServer } = require('../src/main/ai-server.cjs');
     isOpen: true,
     resolve(rel, opts = {}) {
       const target = path.resolve(root, rel);
-      if (opts.allowMissing === false && !fs.existsSync(target)) throw new Error('不存在');
+      if (opts.allowMissing === false && !fs.existsSync(target)) {
+        const error = new Error('不存在');
+        error.code = 'NOT_FOUND';
+        throw error;
+      }
       return target;
     },
     relative(target) { return path.relative(root, target).replace(/\\/g, '/'); },
     assertOiPolicy(target) {
-      if (settings.data.mode === 'oi' && !/\.(c|cc|cpp|cxx|h|hpp)$/i.test(target)) throw new Error('OI 模式仅支持 C/C++');
+      if (settings.data.mode === 'oi' && !/\.(c|cc|cpp|cxx|h|hpp)$/i.test(target)) {
+        const error = new Error('OI 模式仅支持 C/C++');
+        error.code = 'MODE_RESTRICTED';
+        throw error;
+      }
     },
     async tree() { return { name: 'test', path: root, children: [{ type: 'file', name: 'main.cpp', path: 'main.cpp', language: 'cpp' }] }; },
     async flatFiles() { return [{ path: 'main.cpp', name: 'main.cpp', language: 'cpp' }]; },
@@ -44,6 +52,7 @@ const { AIServer } = require('../src/main/ai-server.cjs');
     },
     async write(rel, content) {
       const target = this.resolve(rel);
+      this.assertOiPolicy(target);
       await fsp.mkdir(path.dirname(target), { recursive: true });
       await fsp.writeFile(target, content);
       return { path: rel, size: content.length };
@@ -135,6 +144,19 @@ const { AIServer } = require('../src/main/ai-server.cjs');
   });
   console.log('scope enforcement:', denied.status);
   if (denied.status !== 403) throw new Error('scope 没有生效');
+
+  // 状态码映射：WorkspaceError 的业务 code 应映射成文档承诺的 4xx，而不是一律 500
+  const missing = await fetch(`${base}/v1/file?path=nope.txt`, { headers });
+  console.log('missing file status:', missing.status);
+  if (missing.status !== 404) throw new Error(`读取不存在的文件应返回 404，实际 ${missing.status}`);
+
+  const oiBlocked = await fetch(`${base}/v1/file`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ path: 'blocked.py', content: 'print(1)\n' }),
+  });
+  console.log('OI write blocked status:', oiBlocked.status);
+  if (oiBlocked.status !== 409) throw new Error(`OI 模式写非 C/C++ 应返回 409，实际 ${oiBlocked.status}`);
 
   const trustedLogin = await (await fetch(`${base}/v1/login`, {
     method: 'POST',

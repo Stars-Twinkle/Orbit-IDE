@@ -32,6 +32,31 @@ class ApiError extends Error {
   }
 }
 
+// workspace.cjs 抛出的 WorkspaceError 和 runner 的业务错误只带 code、没有 HTTP status。
+// 这里统一映射成 docs/AI-API.md 里承诺的状态码，避免一律回 500 掩盖真实原因。
+const CODE_STATUS = {
+  NOT_FOUND: 404,
+  LOGIN_NOT_FOUND: 404,
+  BAD_PATH: 400,
+  OUTSIDE_WORKSPACE: 400,
+  NOT_FILE: 400,
+  BINARY_FILE: 400,
+  NOT_RUNNABLE: 400,
+  TOO_LARGE: 413,
+  NO_WORKSPACE: 409,
+  MODE_RESTRICTED: 409,
+  ALREADY_EXISTS: 409,
+  DIRTY_BUFFER: 409,
+  NO_ACTIVE_FILE: 409,
+  FORBIDDEN: 403,
+};
+
+function statusForError(error) {
+  if (error instanceof ApiError) return error.status;
+  const mapped = error && typeof error.code === 'string' ? CODE_STATUS[error.code] : undefined;
+  return mapped || 500;
+}
+
 function json(res, status, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload, null, 2);
   res.writeHead(status, {
@@ -438,7 +463,7 @@ class AIServer {
         await this.handleLogin(req, res);
       } catch (error) {
         if (!res.headersSent) {
-          const status = error instanceof ApiError ? error.status : 500;
+          const status = statusForError(error);
           json(res, status, {
             error: {
               code: error.code || 'LOGIN_ERROR',
@@ -485,7 +510,7 @@ class AIServer {
       });
       json(res, 200, result);
     } catch (error) {
-      const status = error instanceof ApiError ? error.status : 500;
+      const status = statusForError(error);
       this.record({
         session,
         method: req.method,

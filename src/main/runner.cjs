@@ -215,9 +215,15 @@ class Runner {
     const language = languageForPath(source);
     const mode = this.settings.get('mode');
     if (mode === 'oi' && !isOiAllowed(source)) {
-      throw new Error('OI 模式仅支持编译 C/C++ 文件');
+      const error = new Error('OI 模式仅支持编译 C/C++ 文件');
+      error.code = 'MODE_RESTRICTED';
+      throw error;
     }
-    if (!language.runnable) throw new Error(`${language.label} 文件无需编译运行`);
+    if (!language.runnable) {
+      const error = new Error(`${language.label} 文件无需编译运行`);
+      error.code = 'NOT_RUNNABLE';
+      throw error;
+    }
     const cwd = this.workspace.isOpen ? this.workspace.root : path.dirname(source);
     const buildDir = await this.buildDir();
     const base = path.basename(source, path.extname(source)).replace(/[^\w.-]+/g, '_') || 'program';
