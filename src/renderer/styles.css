@@ -3489,7 +3489,7 @@ button.status-item:hover {
   color: var(--dim);
 }
 
-/* 甯姪 */
+/* 帮助 */
 .shortcut-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

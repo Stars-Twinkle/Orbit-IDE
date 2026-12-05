@@ -13,7 +13,8 @@
     "package:app": "npm run build:web && node scripts/package-app.mjs",
     "pack": "npm run package:app",
     "dist": "npm run package:app",
-    "test": "node scripts/test-runner.cjs && node scripts/test-ai-api.cjs && node scripts/test-workspace.cjs"
+    "test": "node scripts/check-encoding.cjs && node scripts/test-runner.cjs && node scripts/test-ai-api.cjs && node scripts/test-workspace.cjs",
+    "check:encoding": "node scripts/check-encoding.cjs"
   },
   "devDependencies": {
     "electron": "^33.4.11",
