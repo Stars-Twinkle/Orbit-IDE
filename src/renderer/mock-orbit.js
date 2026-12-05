@@ -1,4 +1,4 @@
-﻿/* 娴忚鍣ㄩ瑙堢敤鐨勮交閲?Mock 妗ャ€備粎鍦?Electron preload 涓嶅瓨鍦ㄦ椂鍚敤銆?*/
+/* 浏览器预览用的轻量 Mock 桥。仅在 Electron preload 不存在时启用。 */
 
 const listeners = new Map();
 let currentMode = 'oi';
@@ -15,8 +15,9 @@ let currentSettings = {
   trustedClients: [],
 };
 
-const cppMain = `// Orbit IDE 路 OI 妯″紡绀轰緥
-// 鎸?F5 杩愯锛屾垨鍦ㄤ笅鏂广€屾祴璇曠偣銆嶄腑鎵归噺璇勬祴銆?#include <bits/stdc++.h>
+const cppMain = `// Orbit IDE · OI 模式示例
+// 按 F5 运行，或在下方「测试点」中批量评测。
+#include <bits/stdc++.h>
 using namespace std;
 
 int main() {
@@ -33,15 +34,19 @@ int main() {
 
 const files = {
   'main.cpp': cppMain,
-  'README.md': `# 娆㈣繋浣跨敤 Orbit IDE
+  'README.md': `# 欢迎使用 Orbit IDE
 
-- 宸︿笂瑙掑彲浠ュ湪 **OI 妯″紡** 涓?**寮€鍙戞ā寮?* 涔嬮棿闅忔椂鍒囨崲銆?- OI 妯″紡浠呮敮鎸?C/C++锛屽唴缃祴璇曠偣璇勬祴涓庣紪璇戝櫒鏍囧噯鑷姩鍖归厤銆?- 寮€鍙戞ā寮忛澶栨敮鎸?Python銆丣avaScript銆乀ypeScript銆丣ava銆丟o銆丷ust 绛夎瑷€銆?
-## 蹇嵎閿?
-| 鎿嶄綔 | 蹇嵎閿?|
+- 左上角可以在 **OI 模式** 与 **开发模式** 之间随时切换。
+- OI 模式仅支持 C/C++，内置测试点评测与编译器标准自动匹配。
+- 开发模式额外支持 Python、JavaScript、TypeScript、Java、Go、Rust 等语言。
+
+## 快捷键
+
+| 操作 | 快捷键 |
 | --- | --- |
-| 淇濆瓨 | Ctrl+S |
-| 杩愯 | F5 |
-| 鍛戒护闈㈡澘 | Ctrl+Shift+P |
+| 保存 | Ctrl+S |
+| 运行 | F5 |
+| 命令面板 | Ctrl+Shift+P |
 `,
   'examples/hello.py': `def solve() -> None:\n    print("Hello from Orbit")\n\n\nif __name__ == "__main__":\n    solve()\n`,
   'examples/note.json': `{\n  "name": "orbit",\n  "version": "1.0.0"\n}\n`,
@@ -71,7 +76,7 @@ const cppStandards = [
   { id: 'c++11', label: 'C++11', flag: '-std=c++11', level: 2011 },
   { id: 'c++14', label: 'C++14', flag: '-std=c++14', level: 2014 },
   { id: 'c++17', label: 'C++17', flag: '-std=c++17', level: 2017 },
-  { id: 'c++2a', label: 'C++20锛坈++2a锛?, flag: '-std=c++2a', level: 2020, draft: true },
+  { id: 'c++2a', label: 'C++20（c++2a）', flag: '-std=c++2a', level: 2020, draft: true },
 ];
 
 let compilers = [
@@ -108,8 +113,8 @@ let selected = {
 
 let tests = {
   cases: [
-    { id: 'case-1', name: '鏍蜂緥 1', input: '1 2\n', expected: '3\n', enabled: true },
-    { id: 'case-2', name: '鏍蜂緥 2', input: '1000000000 2000000000\n', expected: '3000000000\n', enabled: true },
+    { id: 'case-1', name: '样例 1', input: '1 2\n', expected: '3\n', enabled: true },
+    { id: 'case-2', name: '样例 2', input: '1000000000 2000000000\n', expected: '3000000000\n', enabled: true },
   ],
 };
 
@@ -134,23 +139,23 @@ let ai = {
   pending: [],
   trusted: [],
   scopes: [
-    { id: 'read', label: '璇诲彇宸ヤ綔鍖轰笌鐘舵€? },
-    { id: 'write', label: '鍒涘缓銆佷慨鏀逛笌鍒犻櫎鏂囦欢' },
-    { id: 'editor', label: '鎺у埗缂栬緫鍣ㄥ唴瀹逛笌鍏夋爣' },
-    { id: 'run', label: '缂栬瘧骞惰繍琛屼唬鐮? },
-    { id: 'terminal', label: '鎵ц缁堢鍛戒护' },
-    { id: 'mode', label: '鍒囨崲 OI / 寮€鍙戞ā寮? },
-    { id: 'compilers', label: '鎵弿涓庨€夋嫨缂栬瘧鍣? },
-    { id: 'settings', label: '淇敼 IDE 璁剧疆' },
-    { id: 'ui', label: '鎺у埗 IDE 鐣岄潰涓庨€氱煡' },
+    { id: 'read', label: '读取工作区与状态' },
+    { id: 'write', label: '创建、修改与删除文件' },
+    { id: 'editor', label: '控制编辑器内容与光标' },
+    { id: 'run', label: '编译并运行代码' },
+    { id: 'terminal', label: '执行终端命令' },
+    { id: 'mode', label: '切换 OI / 开发模式' },
+    { id: 'compilers', label: '扫描与选择编译器' },
+    { id: 'settings', label: '修改 IDE 设置' },
+    { id: 'ui', label: '控制 IDE 界面与通知' },
   ],
 };
 
 const audit = [
-  { at: Date.now() - 1000 * 42, kind: 'api', clientName: 'Claude Code', summary: '宸茶鍙栧伐浣滃尯鏂囦欢鏍?, status: 200 },
-  { at: Date.now() - 1000 * 96, kind: 'api', clientName: 'Claude Code', summary: '宸叉墦寮€ main.cpp', status: 200 },
-  { at: Date.now() - 1000 * 60 * 4, kind: 'api', clientName: 'Claude Code', summary: '缂栬瘧鎴愬姛锛岀敤鏃?342 ms', status: 200 },
-  { at: Date.now() - 1000 * 60 * 12, kind: 'login', clientName: 'Claude Code', summary: 'AI 鐧诲綍宸叉壒鍑?, status: 'approved' },
+  { at: Date.now() - 1000 * 42, kind: 'api', clientName: 'Claude Code', summary: '已读取工作区文件树', status: 200 },
+  { at: Date.now() - 1000 * 96, kind: 'api', clientName: 'Claude Code', summary: '已打开 main.cpp', status: 200 },
+  { at: Date.now() - 1000 * 60 * 4, kind: 'api', clientName: 'Claude Code', summary: '编译成功，用时 342 ms', status: 200 },
+  { at: Date.now() - 1000 * 60 * 12, kind: 'login', clientName: 'Claude Code', summary: 'AI 登录已批准', status: 'approved' },
 ];
 
 function emit(channel, payload) {
@@ -216,7 +221,7 @@ async function invoke(channel, ...args) {
       return true;
     case 'file:read': {
       const path = String(arg).replace(/\\/g, '/');
-      if (!(path in files)) throw new Error('鏂囦欢涓嶅瓨鍦?);
+      if (!(path in files)) throw new Error('文件不存在');
       const language = path.endsWith('.py') ? 'python' : path.endsWith('.md') ? 'markdown' : path.endsWith('.json') ? 'json' : path.endsWith('.c') ? 'c' : 'cpp';
       return { path, name: path.split('/').pop(), content: files[path], language, languageLabel: language, size: files[path].length, mtime: Date.now(), locked: false };
     }
@@ -275,7 +280,7 @@ async function invoke(channel, ...args) {
     case 'compilers:select': {
       const language = arg?.language;
       const compiler = compilers.find((item) => item.id === arg?.compilerId);
-      if (!compiler) throw new Error('缂栬瘧鍣ㄤ笉瀛樺湪');
+      if (!compiler) throw new Error('编译器不存在');
       selected[language] = {
         compilerId: compiler.id,
         standard: compiler.standards?.length ? compiler.recommendedStandard : null,
@@ -360,7 +365,7 @@ async function invoke(channel, ...args) {
         request.status = arg?.approved ? 'approved' : 'denied';
         if (arg?.approved) {
           ai.sessions.push({ id: `sess-${Date.now()}`, clientName: request.clientName, scopes: request.scopes, createdAt: Date.now(), expiresAt: Date.now() + 86400000 });
-          audit.unshift({ at: Date.now(), kind: 'login', clientName: request.clientName, summary: 'AI 鐧诲綍宸叉壒鍑?, status: 'approved' });
+          audit.unshift({ at: Date.now(), kind: 'login', clientName: request.clientName, summary: 'AI 登录已批准', status: 'approved' });
         }
         ai.pending = ai.pending.filter((item) => item.requestId !== arg.requestId);
         emit('ai:status', ai);
@@ -384,7 +389,7 @@ async function invoke(channel, ...args) {
     case 'app:command':
       return true;
     default:
-      console.warn('[mock] 鏈疄鐜?IPC:', channel, arg);
+      console.warn('[mock] 未实现 IPC:', channel, arg);
       return null;
   }
 }

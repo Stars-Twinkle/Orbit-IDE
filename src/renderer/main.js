@@ -1,4 +1,4 @@
-﻿import './styles.css';
+import './styles.css';
 import { icon, hydrateIcons } from './icons.js';
 import { EditorHost, monaco } from './editor.js';
 
@@ -23,7 +23,7 @@ const LANGUAGES = {
   css: { label: 'CSS', badge: '{;}', color: '#818cf8', runnable: false },
   yaml: { label: 'YAML', badge: 'YML', color: '#a3e635', runnable: false },
   shell: { label: 'Shell', badge: 'SH', color: '#a7f3d0', runnable: false },
-  text: { label: '绾枃鏈?, badge: 'TXT', color: '#94a3b8', runnable: false },
+  text: { label: '纯文本', badge: 'TXT', color: '#94a3b8', runnable: false },
 };
 
 const EXT_LANGUAGE = {
@@ -45,12 +45,12 @@ const DEFAULT_EXT = {
 };
 const NEW_FILE_LANGS = ['cpp', 'c', 'python', 'javascript', 'typescript', 'java', 'go', 'rust', 'json', 'markdown', 'html', 'css', 'text'];
 const TOOL_LANGUAGES = [
-  { id: 'cpp', kind: 'cpp', label: 'C++', hint: 'C++ 缂栬瘧鍣? },
-  { id: 'c', kind: 'c', label: 'C', hint: 'C 缂栬瘧鍣? },
-  { id: 'python', kind: 'python', label: 'Python', hint: '瑙ｉ噴鍣? },
+  { id: 'cpp', kind: 'cpp', label: 'C++', hint: 'C++ 编译器' },
+  { id: 'c', kind: 'c', label: 'C', hint: 'C 编译器' },
+  { id: 'python', kind: 'python', label: 'Python', hint: '解释器' },
   { id: 'javascript', kind: 'node', label: 'JavaScript', hint: 'Node.js' },
   { id: 'java', kind: 'java', label: 'Java', hint: 'JDK' },
-  { id: 'go', kind: 'go', label: 'Go', hint: 'Go 宸ュ叿閾? },
+  { id: 'go', kind: 'go', label: 'Go', hint: 'Go 工具链' },
   { id: 'rust', kind: 'rust', label: 'Rust', hint: 'rustc' },
 ];
 
@@ -180,7 +180,7 @@ const dom = {
 
 let editorHost = null;
 
-/* 鈹€鈹€ 宸ュ叿鍑芥暟 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 工具函数 ───────────────────────────────────── */
 
 function esc(value) {
   return String(value ?? '')
@@ -229,10 +229,10 @@ function formatBytes(bytes) {
 function relativeTime(timestamp) {
   if (!timestamp) return '';
   const diff = Date.now() - timestamp;
-  if (diff < 60_000) return '鍒氬垰';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 鍒嗛挓鍓峘;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 灏忔椂鍓峘;
-  return `${Math.floor(diff / 86_400_000)} 澶╁墠`;
+  if (diff < 60_000) return '刚刚';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  return `${Math.floor(diff / 86_400_000)} 天前`;
 }
 
 function timeText(timestamp) {
@@ -279,7 +279,7 @@ function toast(message, type = 'info', timeout = 3600) {
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(String(text));
-    toast('宸插鍒跺埌鍓创鏉?, 'success', 1800);
+    toast('已复制到剪贴板', 'success', 1800);
     return true;
   } catch {
     const area = document.createElement('textarea');
@@ -290,10 +290,10 @@ async function copyText(text) {
     area.select();
     try {
       document.execCommand('copy');
-      toast('宸插鍒跺埌鍓创鏉?, 'success', 1800);
+      toast('已复制到剪贴板', 'success', 1800);
       return true;
     } catch {
-      toast('澶嶅埗澶辫触锛岃鎵嬪姩閫夋嫨鏂囨湰', 'error');
+      toast('复制失败，请手动选择文本', 'error');
       return false;
     }
   }
@@ -301,10 +301,10 @@ async function copyText(text) {
 
 function truncate(text, length = 60) {
   const value = String(text ?? '').replace(/\s+/g, ' ').trim();
-  return value.length > length ? `${value.slice(0, length)}鈥 : value;
+  return value.length > length ? `${value.slice(0, length)}…` : value;
 }
 
-/* 鈹€鈹€ 鍚姩 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 启动 ───────────────────────────────────────── */
 
 async function boot() {
   hydrateIcons();
@@ -376,7 +376,7 @@ async function boot() {
     setTimeout(() => refreshAudit(), 900);
   } catch (error) {
     console.error('[boot]', error);
-    dom.bootStatus.textContent = `鍚姩澶辫触锛?{error.message || error}`;
+    dom.bootStatus.textContent = `启动失败：${error.message || error}`;
     dom.bootStatus.style.color = '#fb7185';
   }
 }
@@ -414,12 +414,13 @@ function setupEditor() {
     },
     onSelection: () => updateCursorStatus(editorHost.getPosition(), editorHost.getSelection()),
     onFocus: () => {
-      // 淇濇寔鐢ㄦ埛褰撳墠閫夋嫨鐨勪晶杈规爮瑙嗗浘锛屼笉鍥犵紪杈戝櫒鑱氱劍鑰岃烦杞€?    },
+      // 保持用户当前选择的侧边栏视图，不因编辑器聚焦而跳转。
+    },
   });
   editorHost.setOptions(state.settings);
 }
 
-/* 鈹€鈹€ 妯″紡 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 模式 ───────────────────────────────────────── */
 
 function applyModeVisual(mode, options = {}) {
   state.mode = mode;
@@ -443,7 +444,7 @@ async function switchMode(target) {
   try {
     const result = await api.invoke('mode:set', target);
     if (result?.cancelled) {
-      toast('宸插彇娑堟ā寮忓垏鎹?, 'info', 2000);
+      toast('已取消模式切换', 'info', 2000);
       return;
     }
     if (state.mode !== target) {
@@ -451,7 +452,7 @@ async function switchMode(target) {
       await afterModeChanged(target, 'user');
     }
   } catch (error) {
-    toast(error.message || '鍒囨崲妯″紡澶辫触', 'error');
+    toast(error.message || '切换模式失败', 'error');
   } finally {
     state.modeSwitching = false;
     dom.modeBtns.forEach((button) => (button.disabled = false));
@@ -466,17 +467,18 @@ async function afterModeChanged(mode, source) {
     state.selected = data.selected || state.selected;
     state.compilerState = data.state || state.compilerState;
   } catch {
-    // 缂栬瘧鍣ㄧ姸鎬佸埛鏂板け璐ユ椂淇濈暀褰撳墠閫夋嫨銆?  }
+    // 编译器状态刷新失败时保留当前选择。
+  }
   renderCompilers();
   renderStatus();
   await loadTests();
   if (mode === 'oi') {
     openPanel('tests', { silent: true });
     await ensureCppTab();
-    toast('宸茶繘鍏?OI 妯″紡 路 浠呮敮鎸?C/C++锛岀紪璇戝櫒鏍囧噯宸茶嚜鍔ㄥ尮閰?, 'info', 3800);
+    toast('已进入 OI 模式 · 仅支持 C/C++，编译器标准已自动匹配', 'info', 3800);
   } else {
     if (state.panel === 'tests') openPanel('output', { silent: true });
-    toast('宸茶繘鍏ュ紑鍙戞ā寮?路 宸插惎鐢ㄥ璇█鏀寔涓庡畬鏁村伐鍏烽摼', 'info', 3200);
+    toast('已进入开发模式 · 已启用多语言支持与完整工具链', 'info', 3200);
   }
   if (source === 'ai') refreshAudit();
   renderWelcome();
@@ -501,9 +503,9 @@ async function ensureCppTab() {
     await refreshTree();
     await refreshFiles();
     await openFile(result.path, { silent: true });
-    toast('宸插垱寤?main.cpp锛屽紑濮嬩綘鐨?OI 涔嬫梾', 'success');
+    toast('已创建 main.cpp，开始你的 OI 之旅', 'success');
   } catch (error) {
-    toast(`鏃犳硶鍒涘缓 C++ 鏂囦欢锛?{error.message}`, 'error');
+    toast(`无法创建 C++ 文件：${error.message}`, 'error');
   }
 }
 
@@ -511,7 +513,7 @@ function cppTemplate() {
   return `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    \n    return 0;\n}\n`;
 }
 
-/* 鈹€鈹€ 璁剧疆 / 鐘舵€佹爮 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 设置 / 状态栏 ──────────────────────────────── */
 
 function applySettingsVisual() {
   editorHost?.setOptions(state.settings);
@@ -527,7 +529,7 @@ async function patchSettings(patch, { render = true } = {}) {
     applySettingsVisual();
     if (render) renderSettingsIfOpen();
   } catch (error) {
-    toast(error.message || '璁剧疆鏇存柊澶辫触', 'error');
+    toast(error.message || '设置更新失败', 'error');
   }
 }
 
@@ -538,9 +540,9 @@ function updateCursorStatus(position, selection) {
   if (selected) {
     const lines = Math.abs(selection.endLineNumber - selection.startLineNumber) + 1;
     const chars = Math.abs(selection.endColumn - selection.startColumn);
-    dom.statusCursor.textContent = `琛?${position.lineNumber}锛屽垪 ${position.column} 路 閫変腑 ${lines > 1 ? `${lines} 琛宍 : `${chars} 瀛楃`}`;
+    dom.statusCursor.textContent = `行 ${position.lineNumber}，列 ${position.column} · 选中 ${lines > 1 ? `${lines} 行` : `${chars} 字符`}`;
   } else {
-    dom.statusCursor.textContent = `琛?${position.lineNumber}锛屽垪 ${position.column}`;
+    dom.statusCursor.textContent = `行 ${position.lineNumber}，列 ${position.column}`;
   }
 }
 
@@ -553,7 +555,7 @@ function updateActiveCompiler() {
   dom.statusLang.textContent = meta.label;
 
   if (!selection || !compiler) {
-    dom.statusCompilerName.textContent = `${meta.label} 宸ュ叿閾炬湭妫€娴嬪埌`;
+    dom.statusCompilerName.textContent = `${meta.label} 工具链未检测到`;
     dom.statusCompiler.classList.add('missing');
     dom.statusStandardWrap.style.display = 'none';
     return;
@@ -561,7 +563,7 @@ function updateActiveCompiler() {
   dom.statusCompiler.classList.remove('missing');
   const shortName = compiler.name.replace(/\s+/g, ' ');
   dom.statusCompilerName.textContent = shortName;
-  dom.statusCompiler.title = `${compiler.name}\n${compiler.toolchain} 路 ${compiler.executable}`;
+  dom.statusCompiler.title = `${compiler.name}\n${compiler.toolchain} · ${compiler.executable}`;
 
   if (compiler.standards?.length) {
     const standard = compiler.standards.find((item) => item.id === selection.standard) || compiler.standards[compiler.standards.length - 1];
@@ -583,7 +585,7 @@ function updateActiveCompiler() {
 
 function renderStatus() {
   dom.statusMode.innerHTML = `${icon('orbit')}<b>${state.mode === 'oi' ? 'OI' : 'DEV'}</b>`;
-  dom.statusMode.title = state.mode === 'oi' ? '褰撳墠锛歄I 妯″紡锛堜粎 C/C++锛? : '褰撳墠锛氬紑鍙戞ā寮忥紙澶氳瑷€锛?;
+  dom.statusMode.title = state.mode === 'oi' ? '当前：OI 模式（仅 C/C++）' : '当前：开发模式（多语言）';
   updateActiveCompiler();
   updateProblemsStatus();
   updateAIChrome();
@@ -605,20 +607,20 @@ function updateProblemsStatus() {
   dom.problemsCount.classList.toggle('has-errors', errors > 0);
   dom.statusProblemsText.textContent = String(errors + warnings);
   dom.statusProblems.classList.toggle('has-errors', errors > 0);
-  dom.statusProblems.title = `${errors} 涓敊璇紝${warnings} 涓鍛奰;
+  dom.statusProblems.title = `${errors} 个错误，${warnings} 个警告`;
 }
 
 function updateWindowTitle() {
   const tab = activeTab();
-  document.title = tab ? `${tab.dirty ? '鈼?' : ''}${tab.name} 鈥?Orbit IDE` : 'Orbit IDE';
+  document.title = tab ? `${tab.dirty ? '●' : ''}${tab.name} — Orbit IDE` : 'Orbit IDE';
 }
 
-/* 鈹€鈹€ 宸ヤ綔鍖?/ 鏂囦欢鏍?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 工作区 / 文件树 ────────────────────────────── */
 
 function renderWorkspaceHeader() {
   if (!state.workspace) {
-    dom.workspaceName.textContent = '鏈墦寮€鏂囦欢澶?;
-    dom.workspacePath.textContent = '鎵撳紑涓€涓枃浠跺す寮€濮?;
+    dom.workspaceName.textContent = '未打开文件夹';
+    dom.workspacePath.textContent = '打开一个文件夹开始';
     return;
   }
   dom.workspaceName.textContent = state.workspace.name;
@@ -674,7 +676,7 @@ async function refreshTree() {
     state.tree = await api.invoke('workspace:tree');
     renderTree();
   } catch (error) {
-    console.warn('鍒锋柊鏂囦欢鏍戝け璐?, error);
+    console.warn('刷新文件树失败', error);
   }
 }
 
@@ -703,11 +705,11 @@ function countFiles(node) {
 function renderTree() {
   dom.fileTree.innerHTML = '';
   if (!state.tree) {
-    dom.fileTree.innerHTML = `<div class="empty-state">${icon('folder')}<div>灏氭湭鎵撳紑鏂囦欢澶?/div></div>`;
-    dom.fileCount.textContent = '0 鏂囦欢';
+    dom.fileTree.innerHTML = `<div class="empty-state">${icon('folder')}<div>尚未打开文件夹</div></div>`;
+    dom.fileCount.textContent = '0 文件';
     return;
   }
-  dom.fileCount.textContent = `${countFiles(state.tree)} 鏂囦欢`;
+  dom.fileCount.textContent = `${countFiles(state.tree)} 文件`;
   const rows = document.createElement('div');
   renderTreeNodes(state.tree.children || [], rows, 0);
   dom.fileTree.append(rows);
@@ -763,7 +765,7 @@ function renderTreeNodes(nodes, container, depth) {
         else state.collapsedDirs.add(node.path);
         renderTree();
       } else if (node.locked) {
-        toast('OI 妯″紡浠呮敮鎸?C/C++ 鏂囦欢锛屽垏鎹㈠埌寮€鍙戞ā寮忓悗鍙墦寮€璇ユ枃浠?, 'warning', 3800);
+        toast('OI 模式仅支持 C/C++ 文件，切换到开发模式后可打开该文件', 'warning', 3800);
       } else {
         openFile(node.path);
       }
@@ -804,30 +806,30 @@ function showTreeContextMenu(event, node) {
   const items = [];
   if (node.type === 'file') {
     items.push({
-      label: node.locked ? '鏂囦欢琚?OI 妯″紡閿佸畾' : '鎵撳紑',
+      label: node.locked ? '文件被 OI 模式锁定' : '打开',
       icon: 'file',
       disabled: node.locked,
       action: () => openFile(node.path),
     });
     items.push({ separator: true });
   }
-  items.push({ label: '鏂板缓鏂囦欢', icon: 'plus', action: () => promptNewFile(node.type === 'dir' ? node.path : dirname(node.path)) });
-  if (node.type === 'dir') items.push({ label: '鏂板缓鏂囦欢澶?, icon: 'folder-plus', action: () => promptNewFolder(node.path) });
+  items.push({ label: '新建文件', icon: 'plus', action: () => promptNewFile(node.type === 'dir' ? node.path : dirname(node.path)) });
+  if (node.type === 'dir') items.push({ label: '新建文件夹', icon: 'folder-plus', action: () => promptNewFolder(node.path) });
   items.push({ separator: true });
-  items.push({ label: '閲嶅懡鍚?, icon: 'edit', action: () => promptRename(node.path) });
-  items.push({ label: '鍒犻櫎', icon: 'trash', danger: true, action: () => promptDelete(node.path, node.type) });
+  items.push({ label: '重命名', icon: 'edit', action: () => promptRename(node.path) });
+  items.push({ label: '删除', icon: 'trash', danger: true, action: () => promptDelete(node.path, node.type) });
   items.push({ separator: true });
-  items.push({ label: '澶嶅埗鐩稿璺緞', icon: 'copy', action: () => copyText(node.path) });
-  items.push({ label: '鍦ㄨ祫婧愮鐞嗗櫒涓樉绀?, icon: 'external', action: () => api.invoke('workspace:reveal', node.path).catch(() => {}) });
+  items.push({ label: '复制相对路径', icon: 'copy', action: () => copyText(node.path) });
+  items.push({ label: '在资源管理器中显示', icon: 'external', action: () => api.invoke('workspace:reveal', node.path).catch(() => {}) });
   showContextMenu(event.clientX, event.clientY, items);
 }
 
-/* 鈹€鈹€ 鏍囩椤?/ 缂栬緫 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 标签页 / 编辑 ─────────────────────────────── */
 
 async function openFile(filePath, options = {}) {
   if (!filePath) return null;
   if (state.mode === 'oi' && !isOiAllowed(filePath)) {
-    toast('OI 妯″紡浠呮敮鎸?C/C++ 鏂囦欢銆傚垏鎹㈠埌寮€鍙戞ā寮忓嵆鍙紪杈戝叾浠栬瑷€銆?, 'warning', 4200);
+    toast('OI 模式仅支持 C/C++ 文件。切换到开发模式即可编辑其他语言。', 'warning', 4200);
     return null;
   }
   const normalized = filePath.replace(/\\/g, '/');
@@ -840,7 +842,7 @@ async function openFile(filePath, options = {}) {
   try {
     const file = await api.invoke('file:read', normalized);
     if (file.locked) {
-      toast('璇ユ枃浠跺湪 OI 妯″紡涓嬩笉鍙紪杈?, 'warning');
+      toast('该文件在 OI 模式下不可编辑', 'warning');
       return null;
     }
     const tab = {
@@ -864,7 +866,7 @@ async function openFile(filePath, options = {}) {
     if (options.line) editorHost.reveal(options.line, options.column || 1);
     return tab;
   } catch (error) {
-    toast(`鏃犳硶鎵撳紑 ${basename(filePath)}锛?{error.message}`, 'error', 4500);
+    toast(`无法打开 ${basename(filePath)}：${error.message}`, 'error', 4500);
     return null;
   }
 }
@@ -881,13 +883,14 @@ async function activateTab(tab) {
   renderWelcome();
   updateActiveCompiler();
   updateCursorStatus(editorHost.getPosition(), editorHost.getSelection());
-  setBuildStatus('灏辩华');
+  setBuildStatus('就绪');
   applyProblemsToModels();
   api.invoke('workspace:setActiveFile', tab.path).catch(() => {});
   scheduleEditorState();
   updateWindowTitle();
   if (state.settings.autoSave) {
-    // 鑷姩淇濆瓨鐢辩紪杈戝彉鏇磋Е鍙戯紝杩欓噷鏃犻渶棰濆鍔ㄤ綔銆?  }
+    // 自动保存由编辑变更触发，这里无需额外动作。
+  }
 }
 
 function renderTabs() {
@@ -929,7 +932,7 @@ function renderBreadcrumbs() {
   const tab = activeTab();
   dom.breadcrumbs.innerHTML = '';
   if (!tab) {
-    dom.breadcrumbs.innerHTML = '<span class="crumb-muted">鏈墦寮€鏂囦欢</span>';
+    dom.breadcrumbs.innerHTML = '<span class="crumb-muted">未打开文件</span>';
     return;
   }
   const parts = tab.path.split('/');
@@ -937,7 +940,7 @@ function renderBreadcrumbs() {
     if (index > 0) {
       const sep = document.createElement('span');
       sep.className = 'crumb-sep';
-      sep.textContent = '鈥?;
+      sep.textContent = '·';
       dom.breadcrumbs.append(sep);
     }
     const span = document.createElement('span');
@@ -952,7 +955,7 @@ function renderBreadcrumbs() {
   if (state.mode === 'oi') {
     const oi = document.createElement('span');
     oi.className = 'crumb-tag';
-    oi.textContent = 'OI 路 C/C++';
+    oi.textContent = 'OI · C/C++';
     dom.breadcrumbs.append(oi);
   }
   const spacer = document.createElement('span');
@@ -960,7 +963,7 @@ function renderBreadcrumbs() {
   dom.breadcrumbs.append(spacer);
   const hint = document.createElement('span');
   hint.className = 'crumb-hint';
-  hint.textContent = state.settings.autoSave ? '鑷姩淇濆瓨' : 'Ctrl+S 淇濆瓨';
+  hint.textContent = state.settings.autoSave ? '自动保存' : 'Ctrl+S 保存';
   dom.breadcrumbs.append(hint);
 }
 
@@ -977,13 +980,13 @@ async function saveTab(tab, options = {}) {
       renderTabs();
     }
     if (!options.silent) {
-      toast(`宸蹭繚瀛?${tab.name}`, 'success', 1600);
-      setBuildStatus('宸蹭繚瀛?, 'ok');
-      setTimeout(() => setBuildStatus('灏辩华'), 1800);
+      toast(`已保存 ${tab.name}`, 'success', 1600);
+      setBuildStatus('已保存', 'ok');
+      setTimeout(() => setBuildStatus('就绪'), 1800);
     }
     return true;
   } catch (error) {
-    toast(`淇濆瓨澶辫触锛?{error.message}`, 'error', 4500);
+    toast(`保存失败：${error.message}`, 'error', 4500);
     return false;
   }
 }
@@ -1002,8 +1005,8 @@ async function saveAll(options = {}) {
     if (!ok) success = false;
   }
   if (!options.silent) {
-    if (success) toast(dirtyTabs.length ? `宸蹭繚瀛?${dirtyTabs.length} 涓枃浠禶 : '娌℃湁闇€瑕佷繚瀛樼殑淇敼', 'success', 1800);
-    else toast('閮ㄥ垎鏂囦欢淇濆瓨澶辫触', 'error');
+    if (success) toast(dirtyTabs.length ? `已保存 ${dirtyTabs.length} 个文件` : '没有需要保存的修改', 'success', 1800);
+    else toast('部分文件保存失败', 'error');
   }
   return success;
 }
@@ -1018,16 +1021,16 @@ async function askSave(tab) {
       resolve(value);
     };
     const modal = showModal({
-      title: '淇濆瓨瀵规枃浠剁殑淇敼锛?,
-      subtitle: `${tab.name} 鏈夋湭淇濆瓨鐨勪慨鏀广€傚叧闂墠鏄惁淇濆瓨锛焋,
+      title: '保存对文件的修改？',
+      subtitle: `${tab.name} 有未保存的修改。关闭前是否保存？`,
       iconName: 'save',
       dismissible: true,
       onClose: () => finish('cancel'),
-      body: `<div class="field-hint">閫夋嫨銆屼笉淇濆瓨銆嶅皢涓㈠け鏈淇敼銆?/div>`,
+      body: `<div class="field-hint">选择「不保存」将丢失本次修改。</div>`,
       buttons: [
-        { label: '鍙栨秷', onClick: () => { finish('cancel'); return true; } },
-        { label: '涓嶄繚瀛?, onClick: () => { finish('discard'); return true; } },
-        { label: '淇濆瓨', class: 'primary', onClick: async () => { const ok = await saveTab(tab); finish(ok ? 'save' : 'cancel'); return ok; } },
+        { label: '取消', onClick: () => { finish('cancel'); return true; } },
+        { label: '不保存', onClick: () => { finish('discard'); return true; } },
+        { label: '保存', class: 'primary', onClick: async () => { const ok = await saveTab(tab); finish(ok ? 'save' : 'cancel'); return ok; } },
       ],
     });
     if (!modal) finish('cancel');
@@ -1067,7 +1070,7 @@ async function closeTab(filePath, options = {}) {
     renderTabs();
     updateTreeActive();
   }
-  if (!options.silent) setBuildStatus('灏辩华');
+  if (!options.silent) setBuildStatus('就绪');
   return true;
 }
 
@@ -1081,12 +1084,12 @@ async function closeAllTabs(options = {}) {
 
 function showTabContextMenu(event, tab) {
   showContextMenu(event.clientX, event.clientY, [
-    { label: '鍏抽棴', icon: 'close', shortcut: 'Ctrl+W', action: () => closeTab(tab.path) },
-    { label: '鍏抽棴鍏朵粬', icon: 'close', action: () => closeOtherTabs(tab.path) },
-    { label: '鍏ㄩ儴鍏抽棴', icon: 'close', action: () => closeAllTabs() },
+    { label: '关闭', icon: 'close', shortcut: 'Ctrl+W', action: () => closeTab(tab.path) },
+    { label: '关闭其他', icon: 'close', action: () => closeOtherTabs(tab.path) },
+    { label: '全部关闭', icon: 'close', action: () => closeAllTabs() },
     { separator: true },
-    { label: '澶嶅埗鐩稿璺緞', icon: 'copy', action: () => copyText(tab.path) },
-    { label: '鍦ㄨ祫婧愮鐞嗗櫒涓樉绀?, icon: 'external', action: () => api.invoke('workspace:reveal', tab.path).catch(() => {}) },
+    { label: '复制相对路径', icon: 'copy', action: () => copyText(tab.path) },
+    { label: '在资源管理器中显示', icon: 'external', action: () => api.invoke('workspace:reveal', tab.path).catch(() => {}) },
   ]);
 }
 
@@ -1098,14 +1101,14 @@ async function closeOtherTabs(keepPath) {
   }
 }
 
-/* 鈹€鈹€ 闂 / 鏍囪 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 问题 / 标记 ───────────────────────────────── */
 
 function setProblems(problems) {
   state.problems = Array.isArray(problems) ? problems : [];
   updateProblemsStatus();
   renderProblems();
   applyProblemsToModels();
-  if (state.problems.some((item) => item.severity === 'error')) setBuildStatus('缂栬瘧澶辫触', 'err');
+  if (state.problems.some((item) => item.severity === 'error')) setBuildStatus('编译失败', 'err');
 }
 
 function applyProblemsToModels() {
@@ -1118,7 +1121,7 @@ function applyProblemsToModels() {
 function renderProblems() {
   dom.problemsList.innerHTML = '';
   if (!state.problems.length) {
-    dom.problemsList.innerHTML = `<div class="empty-state">${icon('check')}<div>娌℃湁鍙戠幇闂</div><div class="muted" style="margin-top:4px">缂栬瘧鍚庯紝閿欒涓庤鍛婁細鏄剧ず鍦ㄨ繖閲?/div></div>`;
+    dom.problemsList.innerHTML = `<div class="empty-state">${icon('check')}<div>没有发现问题</div><div class="muted" style="margin-top:4px">编译后，错误与警告会显示在这里</div></div>`;
     return;
   }
   for (const problem of state.problems) {
@@ -1144,14 +1147,14 @@ function renderProblems() {
   }
 }
 
-/* 鈹€鈹€ 缂栬瘧鍣ㄩ潰鏉?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 编译器面板 ─────────────────────────────────── */
 
 function renderCompilers() {
   dom.compilerPanel.innerHTML = '';
   if (state.compilerState?.scanning) {
     const banner = document.createElement('div');
     banner.className = 'scan-banner';
-    banner.innerHTML = `<span class="spinner"></span><span>姝ｅ湪鎵弿绯荤粺宸ュ叿閾惧苟鎺㈡祴 C++ 鏍囧噯鈥?/span>`;
+    banner.innerHTML = `<span class="spinner"></span><span>正在扫描系统工具链并探测 C++ 标准…</span>`;
     dom.compilerPanel.append(banner);
   }
 
@@ -1162,17 +1165,17 @@ function renderCompilers() {
       if (isCpp) {
         const empty = document.createElement('div');
         empty.className = 'compiler-empty';
-        empty.innerHTML = `鏈娴嬪埌 C++ 缂栬瘧鍣?br><span style="font-size:9px">璇峰畨瑁?MinGW / LLVM锛屾垨鎵嬪姩娣诲姞</span>`;
+        empty.innerHTML = `未检测到 C++ 编译器<br><span style="font-size:9px">请安装 MinGW / LLVM，或手动添加</span>`;
         dom.compilerPanel.append(empty);
         const actions = document.createElement('div');
         actions.className = 'compiler-actions';
         const scanBtn = document.createElement('button');
         scanBtn.className = 'mini-btn accent';
-        scanBtn.innerHTML = `${icon('refresh')} 閲嶆柊鎵弿`;
+        scanBtn.innerHTML = `${icon('refresh')} 重新扫描`;
         scanBtn.addEventListener('click', () => scanCompilers());
         const addBtn = document.createElement('button');
         addBtn.className = 'mini-btn';
-        addBtn.innerHTML = `${icon('plus')} 鎵嬪姩娣诲姞`;
+        addBtn.innerHTML = `${icon('plus')} 手动添加`;
         addBtn.addEventListener('click', () => browseCompiler());
         actions.append(scanBtn, addBtn);
         dom.compilerPanel.append(actions);
@@ -1184,7 +1187,7 @@ function renderCompilers() {
     card.className = `compiler-card${state.selected?.[language.id] ? ' current' : ''}`;
     const head = document.createElement('div');
     head.className = 'cc-head';
-    head.innerHTML = `<span class="cc-lang">${esc(language.label)}</span><span class="cc-status">${candidates.length} 涓彲鐢?/span>`;
+    head.innerHTML = `<span class="cc-lang">${esc(language.label)}</span><span class="cc-status">${candidates.length} 个可用</span>`;
     card.append(head);
 
     const select = document.createElement('select');
@@ -1192,18 +1195,18 @@ function renderCompilers() {
     for (const compiler of candidates) {
       const option = document.createElement('option');
       option.value = compiler.id;
-      option.textContent = `${compiler.name} 路 ${compiler.toolchain || compiler.vendor}`;
+      option.textContent = `${compiler.name} · ${compiler.toolchain || compiler.vendor}`;
       option.selected = state.selected?.[language.id]?.compilerId === compiler.id;
       select.append(option);
     }
     if (!candidates.length) {
       const option = document.createElement('option');
-      option.textContent = '鏈娴嬪埌';
+      option.textContent = '未检测到';
       option.value = '';
       select.append(option);
       select.disabled = true;
     }
-    select.title = '閫夋嫨璇ヨ瑷€浣跨敤鐨勫伐鍏烽摼';
+    select.title = '选择该语言使用的工具链';
     select.addEventListener('change', async () => {
       try {
         const result = await api.invoke('compilers:select', { language: language.id, compilerId: select.value });
@@ -1211,15 +1214,15 @@ function renderCompilers() {
         state.compilers = result.compilers || state.compilers;
         renderCompilers();
         renderStatus();
-        toast(`宸蹭负 ${language.label} 閫夋嫨 ${result.compiler?.name}`, 'success', 2200);
+        toast(`已为 ${language.label} 选择 ${result.compiler?.name}`, 'success', 2200);
         if (language.id === 'cpp' || language.id === 'c') {
           const compiler = state.compilers.find((item) => item.id === select.value);
           if (compiler?.standards?.length) {
-            toast(`鑷姩鍖归厤鍒?${compiler.standards.length} 涓?C++ 鏍囧噯`, 'info', 2600);
+            toast(`已自动匹配 ${compiler.standards.length} 个 C++ 标准`, 'info', 2600);
           }
         }
       } catch (error) {
-        toast(error.message || '閫夋嫨缂栬瘧鍣ㄥけ璐?, 'error');
+        toast(error.message || '选择编译器失败', 'error');
       }
     });
     card.append(select);
@@ -1238,22 +1241,22 @@ function renderCompilers() {
       const standards = document.createElement('div');
       standards.className = 'cc-standards';
       const activeStd = state.selected[language.id]?.standard;
-      standards.innerHTML = `<div class="cc-std-label"><b>${compiler.standards.length} 涓爣鍑?/b><span>路 鐢辩紪璇戝櫒瀹為檯鎺㈡祴</span></div>`;
+      standards.innerHTML = `<div class="cc-std-label"><b>${compiler.standards.length} 个标准</b><span>· 由编译器实际探测</span></div>`;
       const chips = document.createElement('div');
       chips.className = 'std-chips';
       for (const standard of [...compiler.standards].reverse()) {
         const chip = document.createElement('button');
         chip.className = `std-chip${standard.id === activeStd ? ' active' : ''}`;
         chip.textContent = standard.label;
-        chip.title = `${standard.label} 路 ${standard.flag || `-std=${standard.id}`}`;
+        chip.title = `${standard.label} · ${standard.flag || `-std=${standard.id}`}`;
         chip.addEventListener('click', async () => {
           try {
             state.selected = await api.invoke('compilers:standard', { compilerId: compiler.id, standard: standard.id });
             renderCompilers();
             renderStatus();
-            toast(`C++ 鏍囧噯宸插垏鎹负 ${standard.label}`, 'success', 1800);
+            toast(`C++ 标准已切换为 ${standard.label}`, 'success', 1800);
           } catch (error) {
-            toast(error.message || '鍒囨崲鏍囧噯澶辫触', 'error');
+            toast(error.message || '切换标准失败', 'error');
           }
         });
         chips.append(chip);
@@ -1267,8 +1270,8 @@ function renderCompilers() {
       auto.className = 'cc-meta';
       auto.style.color = 'var(--dim)';
       auto.textContent = compiler.defaultStandard
-        ? `缂栬瘧鍣ㄩ粯璁ゆ爣鍑嗭細${compiler.defaultStandard} 路 宸茶嚜鍔ㄩ€夋嫨${state.mode === 'oi' ? ' OI 鎺ㄨ崘鏍囧噯' : '鏈€鏂板彲鐢ㄦ爣鍑?}`
-        : `宸茶嚜鍔ㄥ尮閰嶅叏閮?${compiler.standards?.length || 0} 涓爣鍑哷;
+        ? `编译器默认标准：${compiler.defaultStandard} · 已自动选择${state.mode === 'oi' ? ' OI 推荐标准' : '最新可用标准'}`
+        : `已自动匹配全部 ${compiler.standards?.length || 0} 个标准`;
       card.append(auto);
     }
 
@@ -1279,15 +1282,15 @@ function renderCompilers() {
   footer.className = 'compiler-actions';
   const scan = document.createElement('button');
   scan.className = 'mini-btn';
-  scan.innerHTML = `${icon('refresh')} 鎵弿`;
+  scan.innerHTML = `${icon('refresh')} 扫描`;
   scan.addEventListener('click', () => scanCompilers());
   const add = document.createElement('button');
   add.className = 'mini-btn';
-  add.innerHTML = `${icon('plus')} 娣诲姞`;
+  add.innerHTML = `${icon('plus')} 添加`;
   add.addEventListener('click', () => browseCompiler());
   const open = document.createElement('button');
   open.className = 'mini-btn';
-  open.innerHTML = `${icon('terminal')} 缁堢`;
+  open.innerHTML = `${icon('terminal')} 终端`;
   open.addEventListener('click', () => openPanel('terminal'));
   footer.append(scan, add, open);
   dom.compilerPanel.append(footer);
@@ -1295,7 +1298,7 @@ function renderCompilers() {
   const note = document.createElement('div');
   note.className = 'ai-security';
   note.style.marginTop = '12px';
-  note.innerHTML = `${icon('info')}<div>Orbit 浼氭壂鎻?PATH 涓庡父瑙佸畨瑁呯洰褰曪紝骞堕€愪釜灏濊瘯缂栬瘧鏉ョ‘璁ょ紪璇戝櫒鐪熸鏀寔鐨?C/C++ 鏍囧噯銆傚垏鎹㈢紪璇戝櫒鍚庯紝鏍囧噯浼氳嚜鍔ㄥ尮閰嶃€?/div>`;
+  note.innerHTML = `${icon('info')}<div>Orbit 会扫描 PATH 与常见安装目录，并逐个尝试编译来确认编译器真正支持的 C/C++ 标准。切换编译器后，标准会自动匹配。</div>`;
   dom.compilerPanel.append(note);
 }
 
@@ -1303,7 +1306,7 @@ async function scanCompilers() {
   if (state.compilerState?.scanning) return;
   state.compilerState = { ...state.compilerState, scanning: true };
   renderCompilers();
-  toast('姝ｅ湪閲嶆柊鎵弿缂栬瘧鍣ㄢ€?, 'info', 2000);
+  toast('正在重新扫描编译器…', 'info', 2000);
   try {
     const result = await api.invoke('compilers:scan', {});
     state.compilers = result.compilers;
@@ -1311,9 +1314,9 @@ async function scanCompilers() {
     state.compilerState = result.state;
     renderCompilers();
     renderStatus();
-    toast(`鎵弿瀹屾垚锛屾娴嬪埌 ${result.compilers.length} 涓伐鍏烽摼`, 'success');
+    toast(`扫描完成，检测到 ${result.compilers.length} 个工具链`, 'success');
   } catch (error) {
-    toast(error.message || '鎵弿澶辫触', 'error');
+    toast(error.message || '扫描失败', 'error');
     state.compilerState = { ...state.compilerState, scanning: false };
     renderCompilers();
   }
@@ -1327,13 +1330,13 @@ async function browseCompiler() {
     state.selected = result.selected;
     renderCompilers();
     renderStatus();
-    toast(`宸叉坊鍔?${result.compiler.name}`, 'success');
+    toast(`已添加 ${result.compiler.name}`, 'success');
   } catch (error) {
-    toast(error.message || '娣诲姞缂栬瘧鍣ㄥけ璐?, 'error');
+    toast(error.message || '添加编译器失败', 'error');
   }
 }
 
-/* 鈹€鈹€ 闈㈡澘 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 面板 ──────────────────────────────────────── */
 
 function openPanel(panel, options = {}) {
   if (panel === 'tests' && state.mode !== 'oi') panel = 'output';
@@ -1359,7 +1362,7 @@ function closePanel() {
   setTimeout(() => editorHost?.layout(), 220);
 }
 
-/* 鈹€鈹€ 杩愯 / 杈撳嚭 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 运行 / 输出 ───────────────────────────────── */
 
 function appendOutput(text, className = 'out-stdout') {
   if (!text) return;
@@ -1375,7 +1378,7 @@ function appendOutputLine(text, className = 'out-system') {
   appendOutput(`${text}\n`, className);
 }
 
-function resetOutput(text = '灏辩华 路 鎸?F5 缂栬瘧骞惰繍琛屽綋鍓嶆枃浠?, dot = 'ready') {
+function resetOutput(text = '就绪 · 按 F5 编译并运行当前文件', dot = 'ready') {
   dom.outputPre.innerHTML = '';
   dom.outputMeta.innerHTML = `<span class="dot ${dot}"></span><span>${esc(text)}</span>`;
 }
@@ -1391,10 +1394,10 @@ function setRunning(running, runId = null) {
   dom.stopBtn.disabled = !running;
   dom.stdinRow.classList.toggle('show', running);
   if (running) {
-    setBuildStatus('杩愯涓?, 'busy');
-    setOutputMeta('绋嬪簭杩愯涓?路 鍙湪涓嬫柟杈撳叆 stdin', 'running');
+    setBuildStatus('运行中', 'busy');
+    setOutputMeta('程序运行中 · 可在下方输入 stdin', 'running');
   } else {
-    setBuildStatus('灏辩华');
+    setBuildStatus('就绪');
     dom.stdinInput.value = '';
   }
 }
@@ -1402,12 +1405,12 @@ function setRunning(running, runId = null) {
 async function runActive() {
   const tab = activeTab();
   if (!tab) {
-    toast('璇峰厛鎵撳紑涓€涓彲杩愯鐨勬枃浠?, 'warning');
+    toast('请先打开一个可运行的文件', 'warning');
     return;
   }
   const meta = languageMeta(tab.language);
   if (!meta.runnable) {
-    toast(`${meta.label} 鏆備笉鏀寔鐩存帴杩愯`, 'warning');
+    toast(`${meta.label} 暂不支持直接运行`, 'warning');
     return;
   }
   if (tab.dirty) {
@@ -1415,9 +1418,9 @@ async function runActive() {
     if (!ok) return;
   }
   openPanel('output');
-  resetOutput(`姝ｅ湪缂栬瘧 ${tab.name}鈥, 'running');
-  appendOutputLine(`鈻?${tab.path}`, 'out-meta');
-  appendOutputLine(`  缂栬瘧骞惰繍琛?路 ${new Date().toLocaleTimeString('zh-CN')}`, 'out-meta');
+  resetOutput(`正在编译 ${tab.name}…`, 'running');
+  appendOutputLine(`▸ ${tab.path}`, 'out-meta');
+  appendOutputLine(`  编译并运行 · ${new Date().toLocaleTimeString('zh-CN')}`, 'out-meta');
   setRunning(true);
   try {
     const result = await api.invoke('run:start', {
@@ -1425,13 +1428,13 @@ async function runActive() {
       timeoutMs: state.mode === 'oi' ? 15_000 : 60_000,
     });
     if (result?.error) {
-      appendOutputLine(`鍚姩澶辫触锛?{result.error}`, 'out-error');
+      appendOutputLine(`启动失败：${result.error}`, 'out-error');
       setRunning(false);
       return;
     }
     if (result?.build && !result.build.success) {
-      appendOutputLine('缂栬瘧澶辫触锛岃鏌ョ湅闂闈㈡澘銆?, 'out-error');
-      setBuildStatus('缂栬瘧澶辫触', 'err');
+      appendOutputLine('编译失败，请查看问题面板。', 'out-error');
+      setBuildStatus('编译失败', 'err');
       setRunning(false);
       if (result.build.diagnostics?.length) setProblems(result.build.diagnostics);
       openPanel('problems');
@@ -1443,17 +1446,17 @@ async function runActive() {
       setRunning(true, result.runId);
     }
   } catch (error) {
-    appendOutputLine(`杩愯澶辫触锛?{error.message}`, 'out-error');
-    setBuildStatus('杩愯澶辫触', 'err');
+    appendOutputLine(`运行失败：${error.message}`, 'out-error');
+    setBuildStatus('运行失败', 'err');
     setRunning(false);
-    toast(error.message || '杩愯澶辫触', 'error');
+    toast(error.message || '运行失败', 'error');
   }
 }
 
 async function buildActive() {
   const tab = activeTab();
   if (!tab) {
-    toast('璇峰厛鎵撳紑鏂囦欢', 'warning');
+    toast('请先打开文件', 'warning');
     return;
   }
   if (tab.dirty) {
@@ -1461,32 +1464,32 @@ async function buildActive() {
     if (!ok) return;
   }
   openPanel('output');
-  resetOutput(`姝ｅ湪缂栬瘧 ${tab.name}鈥, 'running');
-  setBuildStatus('缂栬瘧涓?, 'busy');
-  appendOutputLine(`鈻?缂栬瘧 ${tab.path}`, 'out-meta');
+  resetOutput(`正在编译 ${tab.name}…`, 'running');
+  setBuildStatus('编译器', 'busy');
+  appendOutputLine(`▸ 编译 ${tab.path}`, 'out-meta');
   try {
     const build = await api.invoke('run:build', { path: tab.path });
     if (build.success) {
-      appendOutputLine(`鉁?缂栬瘧鎴愬姛 路 ${build.durationMs} ms`, 'out-success');
+      appendOutputLine(`✓ 编译成功 · ${build.durationMs} ms`, 'out-success');
       if (build.compiler) {
-        appendOutputLine(`  ${build.compiler.name}${build.standard ? ` 路 ${build.standard}` : ''}`, 'out-meta');
+        appendOutputLine(`  ${build.compiler.name}${build.standard ? ` · ${build.standard}` : ''}`, 'out-meta');
       }
       if (build.autoFallback) {
-        appendOutputLine(`  ${build.autoFallback.reason}锛屽凡鑷姩浣跨敤 ${build.autoFallback.to}`, 'out-stderr');
-        toast(`宸茶嚜鍔ㄥ洖閫€鍒?${build.autoFallback.to}`, 'warning', 4000);
+        appendOutputLine(`  ${build.autoFallback.reason}，已自动使用 ${build.autoFallback.to}`, 'out-stderr');
+        toast(`已自动回退到 ${build.autoFallback.to}`, 'warning', 4000);
       }
-      setBuildStatus('缂栬瘧鎴愬姛', 'ok');
-      toast(`缂栬瘧鎴愬姛锛岀敤鏃?${build.durationMs} ms`, 'success', 2200);
+      setBuildStatus('编译成功', 'ok');
+      toast(`编译成功，用时 ${build.durationMs} ms`, 'success', 2200);
     } else {
-      appendOutputLine('鉁?缂栬瘧澶辫触', 'out-error');
-      setBuildStatus('缂栬瘧澶辫触', 'err');
+      appendOutputLine('✗ 编译失败', 'out-error');
+      setBuildStatus('编译失败', 'err');
       openPanel('problems');
       if (build.diagnostics?.length) setProblems(build.diagnostics);
     }
   } catch (error) {
-    appendOutputLine(`缂栬瘧澶辫触锛?{error.message}`, 'out-error');
-    setBuildStatus('缂栬瘧澶辫触', 'err');
-    toast(error.message || '缂栬瘧澶辫触', 'error');
+    appendOutputLine(`编译失败：${error.message}`, 'out-error');
+    setBuildStatus('编译失败', 'err');
+    toast(error.message || '编译失败', 'error');
   }
 }
 
@@ -1494,10 +1497,10 @@ async function stopRun() {
   if (!state.activeRunId) return;
   try {
     await api.invoke('run:stop', state.activeRunId);
-    appendOutputLine('\n鈻?宸插仠姝㈣繍琛?, 'out-system');
+    appendOutputLine('\n■ 已停止运行', 'out-system');
     setRunning(false);
   } catch (error) {
-    toast(error.message || '鍋滄澶辫触', 'error');
+    toast(error.message || '停止失败', 'error');
   }
 }
 
@@ -1519,13 +1522,13 @@ function handleRunEvent(event) {
       setRunning(true, event.runId);
       if (event.build) {
         const compiler = event.build.compiler?.name || '';
-        const standard = event.build.standard ? ` 路 ${event.build.standard}` : '';
-        appendOutputLine(`鈻?${compiler}${standard}`, 'out-meta');
+        const standard = event.build.standard ? ` · ${event.build.standard}` : '';
+        appendOutputLine(`▸ ${compiler}${standard}`, 'out-meta');
         if (event.build.commandLine) appendOutputLine(event.build.commandLine, 'out-command');
-        appendOutputLine('鈹€'.repeat(52), 'out-meta');
+        appendOutputLine('─'.repeat(52), 'out-meta');
         if (event.build.autoFallback) {
-          appendOutputLine(`! ${event.build.autoFallback.reason}锛屽凡鑷姩浣跨敤 ${event.build.autoFallback.to}銆俙, 'out-stderr');
-          toast(`宸茶嚜鍔ㄥ洖閫€鍒?${event.build.autoFallback.to}锛?{event.build.autoFallback.reason}`, 'warning', 5000);
+          appendOutputLine(`! ${event.build.autoFallback.reason}，已自动使用 ${event.build.autoFallback.to}。`, 'out-stderr');
+          toast(`已自动回退到 ${event.build.autoFallback.to}：${event.build.autoFallback.reason}`, 'warning', 5000);
         }
       }
       break;
@@ -1536,11 +1539,11 @@ function handleRunEvent(event) {
     case 'run-exit': {
       const code = event.run.exitCode;
       if (event.run.timedOut) {
-        appendOutputLine(`\n鈻?杩愯瓒呮椂锛?{event.run.durationMs} ms锛塦, 'out-error');
+        appendOutputLine(`\n■ 运行超时（${event.run.durationMs} ms）`, 'out-error');
       } else {
-        appendOutputLine(`\n鈻?杩涚▼缁撴潫 路 閫€鍑虹爜 ${code} 路 ${event.run.durationMs} ms`, code === 0 ? 'out-success' : 'out-error');
+        appendOutputLine(`\n■ 进程结束 · 退出码 ${code} · ${event.run.durationMs} ms`, code === 0 ? 'out-success' : 'out-error');
       }
-      setOutputMeta(`杩愯缁撴潫 路 閫€鍑虹爜 ${code}`, code === 0 ? 'ready' : 'error');
+      setOutputMeta(`运行结束 · 退出码 ${code}`, code === 0 ? 'ready' : 'error');
       setRunning(false);
       break;
     }
@@ -1558,7 +1561,7 @@ function handleRunEvent(event) {
   }
 }
 
-/* 鈹€鈹€ 娴嬭瘯鐐?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 测试点 ────────────────────────────────────── */
 
 async function loadTests() {
   if (!state.workspace) {
@@ -1574,7 +1577,7 @@ async function loadTests() {
     if (!state.expandedCases.size && state.tests.cases[0]) state.expandedCases.add(state.tests.cases[0].id);
     renderTests();
   } catch (error) {
-    console.warn('鍔犺浇娴嬭瘯鐐瑰け璐?, error);
+    console.warn('加载测试点失败', error);
   }
 }
 
@@ -1597,12 +1600,12 @@ function testVerdict(result, running) {
 
 function statusLabel(status) {
   return {
-    passed: '閫氳繃',
-    'wrong-answer': '绛旀閿欒',
-    'runtime-error': '杩愯閿欒',
-    timeout: '瓒呮椂',
-    'no-expected': '杩愯鎴愬姛',
-    running: '杩愯涓?,
+    passed: '通过',
+    'wrong-answer': '答案错误',
+    'runtime-error': '运行错误',
+    timeout: '超时',
+    'no-expected': '运行成功',
+    running: '运行中',
   }[status] || status;
 }
 
@@ -1612,17 +1615,17 @@ function renderCaseList() {
   const passed = cases.filter((item) => state.testResults.get(item.id)?.status === 'passed').length;
   if (dom.testsSummary) {
     dom.testsSummary.textContent = state.testRunning
-      ? `${cases.length} tests 路 running鈥
-      : `${cases.length} tests 路 ${passed}/${cases.length} AC`;
+      ? `${cases.length} tests · running…`
+      : `${cases.length} tests · ${passed}/${cases.length} AC`;
   }
   if (!cases.length) {
     const empty = document.createElement('div');
     empty.className = 'cph-empty';
-    empty.innerHTML = `${icon('flask')}<b>杩樻病鏈夋祴璇曠偣</b><span>鐐瑰嚮涓嬫柟鈥滄坊鍔犳祴璇曠偣鈥濓紝鎴栫洿鎺ヨ繍琛岀▼搴?/span>`;
+    empty.innerHTML = `${icon('flask')}<b>还没有测试点</b><span>点击下方“添加测试点”，或直接运行程序</span>`;
     dom.caseList.append(empty);
     const addRow = document.createElement('div');
     addRow.className = 'cph-add-row';
-    addRow.innerHTML = `<button class="cph-add-btn">${icon('plus')} 娣诲姞娴嬭瘯鐐?/button>`;
+    addRow.innerHTML = `<button class="cph-add-btn">${icon('plus')} 添加测试点</button>`;
     addRow.querySelector('button').addEventListener('click', addTestCase);
     dom.caseList.append(addRow);
     return;
@@ -1644,8 +1647,8 @@ function renderCaseList() {
       <span class="cph-case-name"></span>
       ${result && Number.isFinite(result.timeMs) ? `<span class="cph-meta-chip">${Math.round(result.timeMs)} ms</span>` : ''}
       <div class="cph-case-actions">
-        <button class="cph-icon-btn run" title="杩愯姝ゆ祴璇曠偣" ${state.testRunning ? 'disabled' : ''}>${icon('play')}</button>
-        <button class="cph-icon-btn del" title="鍒犻櫎娴嬭瘯鐐?>${icon('trash')}</button>
+        <button class="cph-icon-btn run" title="运行此测试点" ${state.testRunning ? 'disabled' : ''}>${icon('play')}</button>
+        <button class="cph-icon-btn del" title="删除测试点">${icon('trash')}</button>
         <span class="cph-chevron">${icon('chevron-down')}</span>
       </div>
     `;
@@ -1673,12 +1676,12 @@ function renderCaseList() {
       io.className = 'cph-io-grid';
       io.innerHTML = `
         <label class="cph-io-field">
-          <span class="cph-io-label">杈撳叆 <small>stdin</small></span>
-          <textarea data-field="input" spellcheck="false" placeholder="绋嬪簭鐨勬爣鍑嗚緭鍏?></textarea>
+          <span class="cph-io-label">输入 <small>stdin</small></span>
+          <textarea data-field="input" spellcheck="false" placeholder="程序的标准输入"></textarea>
         </label>
         <label class="cph-io-field">
-          <span class="cph-io-label">鏈熸湜杈撳嚭 <small>answer</small></span>
-          <textarea data-field="expected" spellcheck="false" placeholder="鐣欑┖鍒欏彧妫€鏌ユ槸鍚︽甯歌繍琛?></textarea>
+          <span class="cph-io-label">期望输出 <small>answer</small></span>
+          <textarea data-field="expected" spellcheck="false" placeholder="留空则只检查是否正常运行"></textarea>
         </label>
       `;
       io.querySelector('[data-field="input"]').value = testCase.input || '';
@@ -1697,7 +1700,7 @@ function renderCaseList() {
         const resultBlock = document.createElement('div');
         resultBlock.className = 'cph-result-block';
         const stdoutClass = result.status === 'wrong-answer' ? 'fail' : 'pass';
-        const stderrText = result.stderr || (result.timedOut ? '杩愯瓒呮椂' : '');
+        const stderrText = result.stderr || (result.timedOut ? '运行超时' : '');
         resultBlock.innerHTML = `
           <div class="cph-output-field">
             <span>STDOUT</span>
@@ -1708,8 +1711,8 @@ function renderCaseList() {
             <pre class="${stderrText ? 'fail' : ''}"></pre>
           </div>
         `;
-        resultBlock.querySelectorAll('pre')[0].textContent = result.actual || result.stdout || '(绌?';
-        resultBlock.querySelectorAll('pre')[1].textContent = stderrText || '(绌?';
+        resultBlock.querySelectorAll('pre')[0].textContent = result.actual || result.stdout || '(空)';
+        resultBlock.querySelectorAll('pre')[1].textContent = stderrText || '(空)';
         body.append(resultBlock);
       }
       card.append(body);
@@ -1719,7 +1722,7 @@ function renderCaseList() {
 
   const addRow = document.createElement('div');
   addRow.className = 'cph-add-row';
-  addRow.innerHTML = `<button class="cph-add-btn">${icon('plus')} 娣诲姞娴嬭瘯鐐?/button>`;
+  addRow.innerHTML = `<button class="cph-add-btn">${icon('plus')} 添加测试点</button>`;
   addRow.querySelector('button').addEventListener('click', addTestCase);
   dom.caseList.append(addRow);
 }
@@ -1753,7 +1756,7 @@ function scheduleSaveTests() {
     try {
       await api.invoke('tests:write', { cases: state.tests.cases });
     } catch (error) {
-      toast(`淇濆瓨娴嬭瘯鐐瑰け璐ワ細${error.message}`, 'error');
+      toast(`保存测试点失败：${error.message}`, 'error');
     }
   }, 500);
 }
@@ -1762,7 +1765,7 @@ function addTestCase() {
   const number = state.tests.cases.length + 1;
   const testCase = {
     id: `case-${Date.now().toString(36)}`,
-    name: `娴嬭瘯鐐?${number}`,
+    name: `测试点 ${number}`,
     input: '',
     expected: '',
     enabled: true,
@@ -1782,9 +1785,9 @@ async function deleteTestCase(id) {
   const testCase = state.tests.cases.find((item) => item.id === id);
   if (!testCase) return;
   const confirmed = await confirmDialog({
-    title: '鍒犻櫎娴嬭瘯鐐?,
-    message: `纭畾鍒犻櫎銆?{testCase.name}銆嶅悧锛焋,
-    confirmLabel: '鍒犻櫎',
+    title: '删除测试点',
+    message: `确定删除「${testCase.name}」吗？`,
+    confirmLabel: '删除',
     danger: true,
   });
   if (!confirmed) return;
@@ -1798,9 +1801,9 @@ async function deleteTestCase(id) {
 async function clearTestCases() {
   if (!state.tests.cases.length) return;
   const confirmed = await confirmDialog({
-    title: '娓呯┖娴嬭瘯鐐?,
-    message: `纭畾鍒犻櫎鍏ㄩ儴 ${state.tests.cases.length} 涓祴璇曠偣鍚楋紵`,
-    confirmLabel: '鍏ㄩ儴鍒犻櫎',
+    title: '清空测试点',
+    message: `确定删除全部 ${state.tests.cases.length} 个测试点吗？`,
+    confirmLabel: '全部删除',
     danger: true,
   });
   if (!confirmed) return;
@@ -1819,11 +1822,11 @@ async function resolveTestTarget() {
     if (first) target = await openFile(first, { silent: true });
   }
   if (!target) {
-    toast('OI 妯″紡闇€瑕佸厛鎵撳紑 C/C++ 鏂囦欢', 'warning');
+    toast('OI 模式需要先打开 C/C++ 文件', 'warning');
     return null;
   }
   if (state.mode === 'oi' && target.language !== 'cpp' && target.language !== 'c') {
-    toast('OI 妯″紡浠呮敮鎸?C/C++ 璇勬祴', 'warning');
+    toast('OI 模式仅支持 C/C++ 评测', 'warning');
     return null;
   }
   if (target.dirty) {
@@ -1833,11 +1836,11 @@ async function resolveTestTarget() {
   return target;
 }
 
-async function executeTestCases(cases, label = '娴嬭瘯') {
+async function executeTestCases(cases, label = '测试') {
   if (state.testRunning) return;
   const list = (cases || []).filter((item) => item.enabled !== false);
   if (!list.length) {
-    toast('璇峰厛娣诲姞鑷冲皯涓€涓祴璇曠偣', 'warning');
+    toast('请先添加至少一个测试点', 'warning');
     return;
   }
   const target = await resolveTestTarget();
@@ -1846,9 +1849,9 @@ async function executeTestCases(cases, label = '娴嬭瘯') {
   state.testRunning = true;
   if (!single) state.testResults.clear();
   dom.runTestsBtn.disabled = true;
-  dom.runTestsBtn.innerHTML = `<span class="cph-running-spinner"></span> Running鈥;
+  dom.runTestsBtn.innerHTML = `<span class="cph-running-spinner"></span> Running…`;
   renderCaseList();
-  setBuildStatus('璇勬祴涓?, 'busy');
+  setBuildStatus('评测中', 'busy');
   openPanel('tests', { silent: true });
   try {
     const result = await api.invoke('tests:run', {
@@ -1857,35 +1860,35 @@ async function executeTestCases(cases, label = '娴嬭瘯') {
       timeoutMs: 5000,
     });
     if (result?.build?.success === false) {
-      appendOutputLine('娴嬭瘯缂栬瘧澶辫触锛岃鏌ョ湅闂闈㈡澘銆?, 'out-error');
+      appendOutputLine('测试编译失败，请查看问题面板。', 'out-error');
       if (result.build.diagnostics?.length) setProblems(result.build.diagnostics);
       openPanel('problems');
-      toast('缂栬瘧澶辫触锛屾棤娉曡瘎娴?, 'error');
+      toast('编译失败，无法评测', 'error');
     }
     applyTestResults(result, { merge: single });
     if (single && result?.results?.[0]) {
       const one = result.results[0];
-      toast(`${one.name}锛?{statusLabel(one.status)}`, one.passed ? 'success' : 'error', 2600);
+      toast(`${one.name}：${statusLabel(one.status)}`, one.passed ? 'success' : 'error', 2600);
     } else if (result?.allPassed) {
-      toast(`${label}鍏ㄩ儴閫氳繃 路 ${result.passed}/${result.total}`, 'success');
-      appendOutputLine(`鍏ㄩ儴娴嬭瘯閫氳繃锛?{result.passed}/${result.total}`, 'out-success');
+      toast(`${label}全部通过 · ${result.passed}/${result.total}`, 'success');
+      appendOutputLine(`全部测试通过：${result.passed}/${result.total}`, 'out-success');
     } else if (result) {
-      appendOutputLine(`${label}瀹屾垚锛氶€氳繃 ${result.passed}/${result.total}`, 'out-error');
+      appendOutputLine(`${label}完成：通过 ${result.passed}/${result.total}`, 'out-error');
     }
   } catch (error) {
-    toast(error.message || '璇勬祴澶辫触', 'error');
-    appendOutputLine(`璇勬祴澶辫触锛?{error.message}`, 'out-error');
+    toast(error.message || '评测失败', 'error');
+    appendOutputLine(`评测失败：${error.message}`, 'out-error');
   } finally {
     state.testRunning = false;
     dom.runTestsBtn.disabled = false;
     dom.runTestsBtn.innerHTML = `${icon('play')} Run All`;
-    setBuildStatus('灏辩华');
+    setBuildStatus('就绪');
     renderCaseList();
   }
 }
 
 async function runTests() {
-  await executeTestCases(state.tests.cases, '娴嬭瘯');
+  await executeTestCases(state.tests.cases, '测试');
 }
 
 async function runSingleTest(id) {
@@ -1903,7 +1906,7 @@ function applyTestResults(result, options = {}) {
   if (result.build?.diagnostics) setProblems(result.build.diagnostics);
 }
 
-/* 鈹€鈹€ 缁堢 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 终端 ──────────────────────────────────────── */
 
 function appendTerminal(text, className = '') {
   const span = document.createElement('span');
@@ -1927,16 +1930,16 @@ async function executeTerminal(command) {
     const result = await api.invoke('terminal:exec', { command });
     if (result.stdout) appendTerminal(result.stdout, 'out-stdout');
     if (result.stderr) appendTerminal(result.stderr, 'out-stderr');
-    if (result.timedOut) appendTerminal(`\n[鍛戒护瓒呮椂锛屽凡缁堟]\n`, 'out-error');
-    else if (result.exitCode !== 0) appendTerminal(`\n[閫€鍑虹爜 ${result.exitCode} 路 ${result.durationMs} ms]\n`, 'out-meta');
+    if (result.timedOut) appendTerminal(`\n[命令超时，已终止]\n`, 'out-error');
+    else if (result.exitCode !== 0) appendTerminal(`\n[退出码 ${result.exitCode} · ${result.durationMs} ms]\n`, 'out-meta');
   } catch (error) {
-    appendTerminal(`\n[鎵ц澶辫触] ${error.message}\n`, 'out-error');
+    appendTerminal(`\n[执行失败] ${error.message}\n`, 'out-error');
   } finally {
     state.terminalBusy = false;
   }
 }
 
-/* 鈹€鈹€ AI 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── AI ────────────────────────────────────────── */
 
 function updateAIChrome() {
   const running = state.ai?.running;
@@ -1944,10 +1947,10 @@ function updateAIChrome() {
   const pending = state.ai?.pending?.length || 0;
   dom.aiPill.classList.toggle('online', Boolean(running && sessions));
   dom.aiPill.classList.toggle('pending', pending > 0);
-  dom.aiPillText.textContent = pending ? `${pending} 涓緟瀹℃壒` : sessions ? `${sessions} 涓?AI 鍦ㄧ嚎` : running ? 'AI 寰呮帴鍏? : 'AI 鏈嶅姟鏈惎鍔?;
+  dom.aiPillText.textContent = pending ? `${pending} 个待审批` : sessions ? `${sessions} 个 AI 在线` : running ? 'AI 待接入' : 'AI 服务未启动';
   dom.statusAI.classList.toggle('online', Boolean(running && sessions));
   dom.statusAI.classList.toggle('pending', pending > 0);
-  dom.statusAIText.textContent = pending ? '绛夊緟瀹℃壒' : sessions ? `${sessions} AI 鍦ㄧ嚎` : 'AI 寰呮帴鍏?;
+  dom.statusAIText.textContent = pending ? '等待审批' : sessions ? `${sessions} AI 在线` : 'AI 待接入';
   if (pending > 0) {
     dom.aiActivityBadge.textContent = String(pending);
     dom.aiActivityBadge.classList.add('show');
@@ -1973,25 +1976,25 @@ function renderAI() {
       <div class="ai-hero-head">
         <div class="ai-orb">${icon('sparkles')}</div>
         <div class="ai-hero-title">
-          <b>${info.running ? '鏈湴鎺у埗鏈嶅姟杩愯涓? : '鏈湴鎺у埗鏈嶅姟鏈惎鍔?}</b>
-          <span>浠呯洃鍚?127.0.0.1 路 Bearer 浠ょ墝 路 24 灏忔椂鏈夋晥</span>
+          <b>${info.running ? '本地控制服务运行中' : '本地控制服务未启动'}</b>
+          <span>仅监听 127.0.0.1 · Bearer 令牌 · 24 小时有效</span>
         </div>
       </div>
       <div class="endpoint-box">
         <span title="${esc(endpoint)}">${esc(endpoint)}</span>
-        <button class="icon-btn" data-ai-action="copy-endpoint" title="澶嶅埗鍦板潃">${icon('copy')}</button>
+        <button class="icon-btn" data-ai-action="copy-endpoint" title="复制地址">${icon('copy')}</button>
       </div>
       <div class="ai-stats">
-        <div class="ai-stat"><b>${sessions.length}</b><span>鍦ㄧ嚎瀹㈡埛绔?/span></div>
-        <div class="ai-stat"><b>${pending.length}</b><span>寰呭鎵硅姹?/span></div>
-        <div class="ai-stat"><b>${trusted.length}</b><span>鍙椾俊浠?/span></div>
+        <div class="ai-stat"><b>${sessions.length}</b><span>在线客户端</span></div>
+        <div class="ai-stat"><b>${pending.length}</b><span>待审批请求</span></div>
+        <div class="ai-stat"><b>${trusted.length}</b><span>受信任</span></div>
       </div>
     </div>
   `;
 
   const pendingHtml = pending.length
     ? `<div class="ai-section">
-        <div class="ai-section-title">${icon('key')} 绛夊緟浣犵殑鎵瑰噯 <span class="spacer"></span><span style="color:var(--warn)">${pending.length}</span></div>
+        <div class="ai-section-title">${icon('key')} 等待你的批准 <span class="spacer"></span><span style="color:var(--warn)">${pending.length}</span></div>
         ${pending
           .map(
             (request) => `
@@ -1999,10 +2002,10 @@ function renderAI() {
             ${icon('user')}
             <div style="flex:1;min-width:0">
               <b>${esc(request.clientName)}</b>
-              <small>${esc(request.remoteAddress || 'localhost')} 路 ${relativeTime(request.createdAt)}</small>
-              <small style="display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(request.source || request.userAgent || '鏈湴杩涚▼')}</small>
+              <small>${esc(request.remoteAddress || 'localhost')} · ${relativeTime(request.createdAt)}</small>
+              <small style="display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(request.source || request.userAgent || '本地进程')}</small>
             </div>
-            <button class="mini-btn accent" data-ai-action="review" data-id="${esc(request.requestId)}">瀹￠槄</button>
+            <button class="mini-btn accent" data-ai-action="review" data-id="${esc(request.requestId)}">审阅</button>
           </div>`
           )
           .join('')}
@@ -2011,15 +2014,15 @@ function renderAI() {
 
   const sessionsHtml = sessions.length
     ? `<div class="ai-section">
-        <div class="ai-section-title">${icon('link')} 宸茶繛鎺?<span class="spacer"></span><span>${sessions.length}</span></div>
+        <div class="ai-section-title">${icon('link')} 已连接 <span class="spacer"></span><span>${sessions.length}</span></div>
         ${sessions
           .map(
             (session) => `
           <div class="client-card">
             <div class="client-name"><span class="client-dot"></span>${esc(session.clientName)}</div>
-            <div class="client-meta">${relativeTime(session.createdAt)}杩炴帴 路 ${new Date(session.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 杩囨湡</div>
+            <div class="client-meta">${relativeTime(session.createdAt)}连接 · ${new Date(session.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 过期</div>
             <div class="scope-chips">${(session.scopes || []).map((scope) => `<span class="scope-chip">${esc(scope)}</span>`).join('')}</div>
-            <button class="revoke-btn" data-ai-action="revoke" data-id="${esc(session.id)}">鎾ら攢璁块棶</button>
+            <button class="revoke-btn" data-ai-action="revoke" data-id="${esc(session.id)}">撤销访问</button>
           </div>`
           )
           .join('')}
@@ -2028,14 +2031,14 @@ function renderAI() {
 
   const trustedHtml = trusted.length
     ? `<div class="ai-section">
-        <div class="ai-section-title">${icon('shield')} 鍙椾俊浠诲鎴风 <span class="spacer"></span><span>${trusted.length}</span></div>
+        <div class="ai-section-title">${icon('shield')} 受信任客户端 <span class="spacer"></span><span>${trusted.length}</span></div>
         ${trusted
           .map(
             (client) => `
           <div class="client-card">
             <div class="client-name" style="color:var(--text-soft)">${esc(client.clientName)}</div>
-            <div class="client-meta">宸茶浣?路 ${relativeTime(client.approvedAt)}鎺堟潈</div>
-            <button class="revoke-btn" data-ai-action="revoke-trusted" data-id="${esc(client.id)}">绉婚櫎淇′换</button>
+            <div class="client-meta">已记住 · ${relativeTime(client.approvedAt)}授权</div>
+            <button class="revoke-btn" data-ai-action="revoke-trusted" data-id="${esc(client.id)}">移除信任</button>
           </div>`
           )
           .join('')}
@@ -2053,7 +2056,7 @@ r = requests.post(f"{BASE}/v1/login", json={
     "scopes": ["read", "write", "editor", "run"],
 })
 req = r.json()
-print("璇峰湪 Orbit IDE 涓壒鍑?", req["requestId"])
+print("请在 Orbit IDE 中批准:", req["requestId"])
 
 while req["status"] == "pending":
     time.sleep(1.5)
@@ -2072,12 +2075,12 @@ requests.get(f"{BASE}/v1/state", headers={
           (item) => `
       <div class="audit-item">
         <span class="audit-time">${timeText(item.at)}</span>
-        <span class="audit-text"><b>${esc(item.clientName || '绯荤粺')}</b> 路 ${esc(item.summary || item.path || item.kind || '')}</span>
+        <span class="audit-text"><b>${esc(item.clientName || '系统')}</b> · ${esc(item.summary || item.path || item.kind || '')}</span>
         <span class="audit-status${item.status && item.status >= 400 ? ' err' : ''}"></span>
       </div>`
         )
         .join('')
-    : `<div class="empty-state" style="padding:14px 4px">鏆傛棤 AI 鎿嶄綔璁板綍</div>`;
+    : `<div class="empty-state" style="padding:14px 4px">暂无 AI 操作记录</div>`;
 
   dom.aiPanel.innerHTML = `
     ${hero}
@@ -2085,22 +2088,22 @@ requests.get(f"{BASE}/v1/state", headers={
     ${sessionsHtml}
     ${trustedHtml}
     <div class="ai-section">
-      <div class="ai-section-title">${icon('terminal')} 杩炴帴鏂瑰紡 <span class="spacer"></span><button class="link-btn" data-ai-action="open-docs">API 鏂囨。</button></div>
+      <div class="ai-section-title">${icon('terminal')} 连接方式 <span class="spacer"></span><button class="link-btn" data-ai-action="open-docs">API 文档</button></div>
       <div class="code-tabs">
         <button class="code-tab ${state.aiSnippetTab === 'curl' ? 'active' : ''}" data-ai-action="tab" data-tab="curl">cURL</button>
         <button class="code-tab ${state.aiSnippetTab === 'python' ? 'active' : ''}" data-ai-action="tab" data-tab="python">Python</button>
       </div>
       <div class="code-block">
-        <button class="copy-code" data-ai-action="copy-code" title="澶嶅埗">${icon('copy')}</button>
+        <button class="copy-code" data-ai-action="copy-code" title="复制">${icon('copy')}</button>
         <pre></pre>
       </div>
-      <div class="field-hint" style="margin-top:7px">鍙戦€佺櫥褰曡姹傚悗锛孖DE 鍐呬細寮瑰嚭瀹℃壒绐楀彛銆傛壒鍑嗗悗鍗冲彲璋冪敤鍏ㄩ儴鎿嶄綔銆?/div>
+      <div class="field-hint" style="margin-top:7px">发送登录请求后，IDE 内会弹出审批窗口。批准后即可调用全部操作。</div>
     </div>
     <div class="ai-section">
-      <div class="ai-section-title">${icon('clock')} 杩戞湡娲诲姩 <span class="spacer"></span><button class="link-btn" data-ai-action="refresh-audit">鍒锋柊</button></div>
+      <div class="ai-section-title">${icon('clock')} 近期活动 <span class="spacer"></span><button class="link-btn" data-ai-action="refresh-audit">刷新</button></div>
       ${auditHtml}
     </div>
-    <div class="ai-security">${icon('shield')}<div>AI 鏈嶅姟鍙粦瀹氭湰鏈哄洖鐜湴鍧€銆傛瘡涓鎴风棣栨杩炴帴閮介渶瑕佷綘鍦?IDE 鍐呯‘璁わ紱浠ょ墝涓庝俊浠诲叧绯诲彲闅忔椂鎾ら攢銆?/div></div>
+    <div class="ai-security">${icon('shield')}<div>AI 服务只绑定本机回环地址。每个客户端首次连接都需要你在 IDE 内确认；令牌与信任关系可随时撤销。</div></div>
   `;
   const code = $('.code-block pre', dom.aiPanel);
   if (code) code.textContent = snippet;
@@ -2115,7 +2118,8 @@ async function refreshAudit() {
     if (data.trusted) state.settings.trustedClients = data.trusted;
     if (document.body.classList.contains('ai-open')) renderAI();
   } catch {
-    // 蹇界暐瀹¤鍒锋柊閿欒銆?  }
+    // 忽略审计刷新错误。
+  }
 }
 
 function scheduleAuditRefresh() {
@@ -2177,14 +2181,14 @@ function showLoginModal(request) {
         <div class="login-client-avatar">${icon('sparkles')}</div>
         <div style="flex:1;min-width:0">
           <b>${esc(request.clientName)}</b>
-          <small>${esc(request.remoteAddress || '127.0.0.1')} 路 ${relativeTime(request.createdAt)}鍙戣捣</small>
-          <small style="color:var(--dim);word-break:break-all">鏉ユ簮锛?{esc(request.source || request.userAgent || request.origin || '鏈湴杩涚▼')}</small>
+          <small>${esc(request.remoteAddress || '127.0.0.1')} · ${relativeTime(request.createdAt)}发起</small>
+          <small style="color:var(--dim);word-break:break-all">来源：${esc(request.source || request.userAgent || request.origin || '本地进程')}</small>
         </div>
-        <span class="result-pill" style="background:rgba(251,191,36,.1);color:var(--warn)">寰呭鎵?/span>
+        <span class="result-pill" style="background:rgba(251,191,36,.1);color:var(--warn)">待审批</span>
       </div>
-      ${request.clientId ? `<div class="login-scopes-label" style="margin-top:8px">clientId锛?span style="color:var(--text-soft);font-family:var(--mono)">${esc(request.clientId)}</span></div>` : ''}
+      ${request.clientId ? `<div class="login-scopes-label" style="margin-top:8px">clientId：<span style="color:var(--text-soft);font-family:var(--mono)">${esc(request.clientId)}</span></div>` : ''}
       <div class="login-scopes">
-        <div class="login-scopes-label">璇锋眰鐨勬潈闄?/div>
+        <div class="login-scopes-label">请求的权限</div>
         <div class="scope-grid">
           ${(request.scopes || [])
             .map(
@@ -2194,12 +2198,12 @@ function showLoginModal(request) {
         </div>
       </div>
     </div>
-    <label class="check-row" ${request.clientId ? '' : 'title="瀹㈡埛绔湭鎻愪緵 clientId锛屾棤娉曡浣?'}><input type="checkbox" id="rememberClient" ${request.clientId ? '' : 'disabled'} /> 璁颁綇姝ゅ鎴风锛屼笅娆¤嚜鍔ㄦ壒鍑嗙浉鍚屾潈闄?{request.clientId ? '' : '锛堥渶瑕?clientId锛?}</label>
-    <div class="login-warning" style="margin-top:12px">${icon('warning')}<div>鎵瑰噯鍚庯紝璇ュ鎴风浠呰兘鍦ㄤ笂鏂瑰垪鍑虹殑鏉冮檺鑼冨洿鍐呮搷浣滐細璇诲啓鏂囦欢銆佷慨鏀圭紪杈戝櫒銆佽繍琛屼唬鐮侊紝鎴栨墽琛岀粓绔懡浠ゃ€傝纭浣犱俊浠绘瀹㈡埛绔€?/div></div>
+    <label class="check-row" ${request.clientId ? '' : 'title="客户端未提供 clientId，无法记住"'}><input type="checkbox" id="rememberClient" ${request.clientId ? '' : 'disabled'} /> 记住此客户端，下次自动批准相同权限${request.clientId ? '' : '（需要 clientId）'}</label>
+    <div class="login-warning" style="margin-top:12px">${icon('warning')}<div>批准后，该客户端仅能在上方列出的权限范围内操作：读写文件、修改编辑器、运行代码，或执行终端命令。请确认你信任此客户端。</div></div>
   `;
   const modal = showModal({
-    title: 'AI 瀹㈡埛绔姹傛帴鍏?,
-    subtitle: '璇锋槑纭€夋嫨鈥滃厑璁告帴鍏モ€濇垨鈥滄嫆缁濃€濄€傜偣鍑荤獥鍙ｅ閮ㄤ笉浼氬叧闂垨鎷掔粷姝よ姹傘€?,
+    title: 'AI 客户端请求接入',
+    subtitle: '请明确选择“允许接入”或“拒绝”。点击窗口外部不会关闭或拒绝此请求。',
     iconName: 'key',
     className: 'login-modal',
     content,
@@ -2215,16 +2219,16 @@ function showLoginModal(request) {
     },
     buttons: [
       {
-        label: '鎷掔粷',
+        label: '拒绝',
         onClick: async () => {
           resolved = true;
           await api.invoke('ai:respond', { requestId: request.requestId, approved: false, remember: false }).catch(() => {});
-          toast('宸叉嫆缁?AI 鐧诲綍璇锋眰', 'info');
+          toast('已拒绝 AI 登录请求', 'info');
           return true;
         },
       },
       {
-        label: '鍏佽鎺ュ叆',
+        label: '允许接入',
         class: 'primary',
         onClick: async () => {
           const remember = Boolean($('#rememberClient', content)?.checked);
@@ -2232,10 +2236,10 @@ function showLoginModal(request) {
           const result = await api.invoke('ai:respond', { requestId: request.requestId, approved: true, remember });
           if (!result?.ok) {
             resolved = false;
-            toast(result?.message || '鎵瑰噯澶辫触', 'error');
+            toast(result?.message || '批准失败', 'error');
             return false;
           }
-          toast('宸叉壒鍑?AI 鎺ュ叆', 'success');
+          toast('已批准 AI 接入', 'success');
           state.ai = await api.invoke('ai:status');
           renderAI();
           updateAIChrome();
@@ -2285,9 +2289,9 @@ async function revokeSession(id) {
     renderAI();
     updateAIChrome();
     refreshAudit();
-    toast('宸叉挙閿€璇?AI 浼氳瘽', 'success');
+    toast('已撤销该 AI 会话', 'success');
   } catch (error) {
-    toast(error.message || '鎾ら攢澶辫触', 'error');
+    toast(error.message || '撤销失败', 'error');
   }
 }
 
@@ -2298,13 +2302,13 @@ async function revokeTrusted(id) {
     state.ai = await api.invoke('ai:status');
     renderAI();
     updateAIChrome();
-    toast('宸茬Щ闄ゅ彈淇′换瀹㈡埛绔?, 'success');
+    toast('已移除受信任客户端', 'success');
   } catch (error) {
-    toast(error.message || '鎿嶄綔澶辫触', 'error');
+    toast(error.message || '操作失败', 'error');
   }
 }
 
-/* 鈹€鈹€ 娆㈣繋椤?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 欢迎页 ─────────────────────────────────────── */
 
 function renderWelcome() {
   if (activeTab()) {
@@ -2317,34 +2321,34 @@ function renderWelcome() {
     ? state.compilers.find((item) => item.id === state.selected.cpp.compilerId)
     : null;
   const standard = compiler?.standards?.find((item) => item.id === state.selected.cpp?.standard);
-  const workspaceName = state.workspace?.name || '鏈墦寮€宸ヤ綔鍖?;
+  const workspaceName = state.workspace?.name || '未打开工作区';
   const endpoint = state.ai?.endpoint || '127.0.0.1';
   dom.welcome.innerHTML = `
     <div class="welcome-inner">
       <div class="welcome-copy">
-        <div class="welcome-eyebrow">ORBIT IDE 路 ${mode === 'oi' ? 'OI COMPETITION' : 'DEVELOPMENT'}</div>
-        <h1>璁╂兂娉?br /><em>杩涘叆杞ㄩ亾</em></h1>
+        <div class="welcome-eyebrow">ORBIT IDE · ${mode === 'oi' ? 'OI COMPETITION' : 'DEVELOPMENT'}</div>
+        <h1>让想法<br /><em>进入轨道</em></h1>
         <p class="welcome-lede">
           ${mode === 'oi'
-            ? '涓撴敞绔炶禌鐨?C++ 宸ヤ綔鍙般€傜紪璇戝櫒鏍囧噯鑷姩鍖归厤锛屾牱渚嬩竴閿瘎娴嬶紝璁╀綘鍙叧蹇冪畻娉曟湰韬€?
-            : '涓€涓畨闈欒€屽己澶х殑澶氳瑷€寮€鍙戠幆澧冦€侫I 鍙互閫氳繃鏈湴鎺ュ彛鎺ュ叆锛屽湪浣犵殑璁稿彲涓嬬洿鎺ュ弬涓庡垱浣溿€?}
+            ? '专注竞赛的 C++ 工作台。编译器标准自动匹配，样例一键评测，让你只关心算法本身。'
+            : '一个安静而强大的多语言开发环境。AI 可以通过本地接口接入，在你的许可下直接参与创作。'}
         </p>
         <div class="welcome-actions">
-          <button class="btn primary" data-welcome="new-file">${icon('plus')} 鏂板缓鏂囦欢</button>
-          <button class="btn" data-welcome="open-folder">${icon('folder-open')} 鎵撳紑鏂囦欢澶?/button>
-          <button class="btn ghost" data-welcome="switch-mode">${icon(mode === 'oi' ? 'code' : 'orbit')} 鍒囨崲鍒?{mode === 'oi' ? '寮€鍙? : 'OI'}妯″紡</button>
+          <button class="btn primary" data-welcome="new-file">${icon('plus')} 新建文件</button>
+          <button class="btn" data-welcome="open-folder">${icon('folder-open')} 打开文件夹</button>
+          <button class="btn ghost" data-welcome="switch-mode">${icon(mode === 'oi' ? 'code' : 'orbit')} 切换到${mode === 'oi' ? '开始' : 'OI'}模式</button>
         </div>
         <div class="welcome-shortcuts">
-          <div class="ws-key"><kbd>F5</kbd> 缂栬瘧骞惰繍琛?/div>
-          <div class="ws-key"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd> 鍛戒护闈㈡澘</div>
-          <div class="ws-key"><kbd>Ctrl</kbd><kbd>P</kbd> 蹇€熸墦寮€</div>
-          <div class="ws-key"><kbd>Ctrl</kbd><kbd>\`</kbd> 搴曢儴闈㈡澘</div>
-          <div class="ws-key"><kbd>Ctrl</kbd><kbd>S</kbd> 淇濆瓨鏂囦欢</div>
-          <div class="ws-key"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>B</kbd> 浠呯紪璇?/div>
+          <div class="ws-key"><kbd>F5</kbd> 编译并运行</div>
+          <div class="ws-key"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd> 命令面板</div>
+          <div class="ws-key"><kbd>Ctrl</kbd><kbd>P</kbd> 快速打开</div>
+          <div class="ws-key"><kbd>Ctrl</kbd><kbd>\`</kbd> 底部面板</div>
+          <div class="ws-key"><kbd>Ctrl</kbd><kbd>S</kbd> 保存文件</div>
+          <div class="ws-key"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>B</kbd> 仅编译</div>
         </div>
       </div>
       <div class="welcome-visual">
-        <div class="visual-badge"><span class="dot"></span> ${mode === 'oi' ? 'OI 妯″紡宸插氨缁? : '寮€鍙戞ā寮忓凡灏辩华'}</div>
+        <div class="visual-badge"><span class="dot"></span> ${mode === 'oi' ? 'OI 模式已就绪' : '开发模式已就绪'}</div>
         <div class="orbit-graphic">
           <div class="orbit-ring"></div>
           <div class="orbit-ring r2"></div>
@@ -2355,14 +2359,14 @@ function renderWelcome() {
           <div class="orbit-node n3"></div>
         </div>
         <div class="graph-card g1">
-          <div class="line"><b>${mode === 'oi' ? (compiler ? esc(compiler.name) : '绛夊緟缂栬瘧鍣?) : '澶氳瑷€宸ュ叿閾?}</b></div>
-          <div class="line">${mode === 'oi' ? `${esc(standard?.label || '鑷姩鍖归厤')} 路 C++` : `${state.compilers.length} 涓彲鐢ㄥ伐鍏烽摼`}</div>
+          <div class="line"><b>${mode === 'oi' ? (compiler ? esc(compiler.name) : '等待编译器') : '多语言工具链'}</b></div>
+          <div class="line">${mode === 'oi' ? `${esc(standard?.label || '自动匹配')} · C++` : `${state.compilers.length} 个可用工具链`}</div>
         </div>
         <div class="graph-card g2">
-          <div class="line"><b>AI LINK</b> 路 鏈湴鎺ュ彛</div>
+          <div class="line"><b>AI LINK</b> · 本地接口</div>
           <div class="line">${esc(endpoint.replace(/^https?:\/\//, ''))}</div>
         </div>
-        <div class="welcome-side-label">${esc(workspaceName)} 路 ORBIT WORKSPACE</div>
+        <div class="welcome-side-label">${esc(workspaceName)} · ORBIT WORKSPACE</div>
       </div>
     </div>
   `;
@@ -2380,7 +2384,7 @@ function bindWelcome() {
   });
 }
 
-/* 鈹€鈹€ 鏂板缓 / 閲嶅懡鍚?/ 鍒犻櫎 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 新建 / 重命名 / 删除 ─────────────────────── */
 
 function promptNewFile(rootPath = '') {
   const languages = state.mode === 'oi' ? ['cpp', 'c'] : NEW_FILE_LANGS;
@@ -2390,14 +2394,14 @@ function promptNewFile(rootPath = '') {
   const content = document.createElement('div');
   content.innerHTML = `
     <div class="field">
-      <label>鏂囦欢璺緞</label>
+      <label>文件路径</label>
       <input type="text" id="newFilePath" value="${esc(defaultPath)}" spellcheck="false" />
-      <div class="field-hint">鐩稿浜庡伐浣滃尯鏍圭洰褰曪紝渚嬪 <code>src/main.cpp</code></div>
+      <div class="field-hint">相对于工作区根目录，例如 <code>src/main.cpp</code></div>
     </div>
     <div class="field">
-      <label>璇█</label>
+      <label>语言</label>
       <select id="newFileLanguage">${languages
-        .map((id) => `<option value="${id}" ${id === language ? 'selected' : ''}>${esc(languageMeta(id).label)}锛?{DEFAULT_EXT[id]}锛?/option>`)
+        .map((id) => `<option value="${id}" ${id === language ? 'selected' : ''}>${esc(languageMeta(id).label)}（${DEFAULT_EXT[id]}）</option>`)
         .join('')}</select>
       <div class="field-error" id="newFileError"></div>
     </div>
@@ -2419,7 +2423,7 @@ function promptNewFile(rootPath = '') {
     if (submitting) return false;
     const raw = input.value.trim();
     if (!raw) {
-      error.textContent = '璇疯緭鍏ユ枃浠惰矾寰?;
+      error.textContent = '请输入文件路径';
       return false;
     }
     let target = raw.replace(/\\/g, '/');
@@ -2434,11 +2438,11 @@ function promptNewFile(rootPath = '') {
       await refreshTree();
       await refreshFiles();
       await openFile(result.path);
-      toast(`宸插垱寤?${result.path}`, 'success');
+      toast(`已创建 ${result.path}`, 'success');
       closeModal();
       return true;
     } catch (err) {
-      error.textContent = err.message || '鍒涘缓澶辫触';
+      error.textContent = err.message || '创建失败';
       submitting = false;
       return false;
     }
@@ -2450,14 +2454,14 @@ function promptNewFile(rootPath = '') {
     }
   });
   showModal({
-    title: '鏂板缓鏂囦欢',
-    subtitle: state.mode === 'oi' ? 'OI 妯″紡浠呭厑璁稿垱寤?C/C++ 绯诲垪鏂囦欢銆? : '閫夋嫨璇█鍚庝細鑷姩琛ュ叏鎵╁睍鍚嶃€?,
+    title: '新建文件',
+    subtitle: state.mode === 'oi' ? 'OI 模式仅允许创建 C/C++ 系列文件。' : '选择语言后会自动补全扩展名。',
     iconName: 'plus',
     content,
     dismissible: true,
     buttons: [
-      { label: '鍙栨秷', onClick: () => true },
-      { label: '鍒涘缓鏂囦欢', class: 'primary', onClick: submit },
+      { label: '取消', onClick: () => true },
+      { label: '创建文件', class: 'primary', onClick: submit },
     ],
   });
   setTimeout(() => {
@@ -2480,7 +2484,7 @@ function newFileContentForLanguage(language, targetPath = '') {
   }
   if (language === 'go') return 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello, Orbit")\n}\n';
   if (language === 'rust') return 'fn main() {\n    println!("Hello, Orbit");\n}\n';
-  if (language === 'markdown') return '# 鏂版枃妗n\n鍦ㄨ繖閲屽紑濮嬩功鍐欍€俓n';
+  if (language === 'markdown') return '# 新文档\n\n在这里开始书写。\n';
   if (language === 'html') return '<!doctype html>\n<html lang="zh-CN">\n<head>\n  <meta charset="UTF-8" />\n  <title>Orbit</title>\n</head>\n<body>\n  \n</body>\n</html>\n';
   if (language === 'json') return '{\n  \n}\n';
   return '';
@@ -2491,9 +2495,9 @@ function promptNewFolder(rootPath = '') {
   const base = rootPath ? `${rootPath.replace(/\/$/, '')}/` : '';
   content.innerHTML = `
     <div class="field">
-      <label>鏂囦欢澶硅矾寰?/label>
-      <input type="text" id="newFolderPath" value="${esc(base)}" spellcheck="false" placeholder="渚嬪 src/components" />
-      <div class="field-hint">璺緞鐩稿浜庡伐浣滃尯鏍圭洰褰曪紝鍙垱寤哄绾х洰褰曘€?/div>
+      <label>文件夹路径</label>
+      <input type="text" id="newFolderPath" value="${esc(base)}" spellcheck="false" placeholder="例如 src/components" />
+      <div class="field-hint">路径相对于工作区根目录，可创建多级目录。</div>
       <div class="field-error" id="newFolderError"></div>
     </div>
   `;
@@ -2504,18 +2508,18 @@ function promptNewFolder(rootPath = '') {
     if (submitting) return false;
     const target = input.value.trim().replace(/\\/g, '/').replace(/\/+$/, '');
     if (!target) {
-      error.textContent = '璇疯緭鍏ユ枃浠跺す璺緞';
+      error.textContent = '请输入文件夹路径';
       return false;
     }
     submitting = true;
     try {
       await api.invoke('file:mkdir', target);
       await refreshTree();
-      toast(`宸插垱寤烘枃浠跺す ${target}`, 'success');
+      toast(`已创建文件夹 ${target}`, 'success');
       closeModal();
       return true;
     } catch (err) {
-      error.textContent = err.message || '鍒涘缓澶辫触';
+      error.textContent = err.message || '创建失败';
       submitting = false;
       return false;
     }
@@ -2527,14 +2531,14 @@ function promptNewFolder(rootPath = '') {
     }
   });
   showModal({
-    title: '鏂板缓鏂囦欢澶?,
-    subtitle: '鏁寸悊浣犵殑椤圭洰缁撴瀯銆?,
+    title: '新建文件夹',
+    subtitle: '整理你的项目结构。',
     iconName: 'folder-plus',
     content,
     dismissible: true,
     buttons: [
-      { label: '鍙栨秷', onClick: () => true },
-      { label: '鍒涘缓鏂囦欢澶?, class: 'primary', onClick: submit },
+      { label: '取消', onClick: () => true },
+      { label: '创建文件夹', class: 'primary', onClick: submit },
     ],
   });
   setTimeout(() => input.focus(), 40);
@@ -2544,7 +2548,7 @@ function promptRename(filePath) {
   const content = document.createElement('div');
   content.innerHTML = `
     <div class="field">
-      <label>鏂拌矾寰?/label>
+      <label>新路径</label>
       <input type="text" id="renamePath" value="${esc(filePath)}" spellcheck="false" />
       <div class="field-error" id="renameError"></div>
     </div>
@@ -2554,7 +2558,7 @@ function promptRename(filePath) {
   const submit = async () => {
     const target = input.value.trim().replace(/\\/g, '/');
     if (!target) {
-      error.textContent = '璺緞涓嶈兘涓虹┖';
+      error.textContent = '路径不能为空';
       return false;
     }
     const tab = findTab(filePath);
@@ -2566,11 +2570,11 @@ function promptRename(filePath) {
       await api.invoke('file:rename', { from: filePath, to: target });
       await refreshTree();
       await refreshFiles();
-      toast(`宸查噸鍛藉悕涓?${target}`, 'success');
+      toast(`已重命名为 ${target}`, 'success');
       closeModal();
       return true;
     } catch (err) {
-      error.textContent = err.message || '閲嶅懡鍚嶅け璐?;
+      error.textContent = err.message || '重命名失败';
       return false;
     }
   };
@@ -2581,14 +2585,14 @@ function promptRename(filePath) {
     }
   });
   showModal({
-    title: '閲嶅懡鍚?,
-    subtitle: '鏂囦欢鎴栨枃浠跺す浼氱珛鍗崇Щ鍔ㄥ埌鏂拌矾寰勩€?,
+    title: '重命名',
+    subtitle: '文件或文件夹会立即移动到新路径。',
     iconName: 'edit',
     content,
     dismissible: true,
     buttons: [
-      { label: '鍙栨秷', onClick: () => true },
-      { label: '閲嶅懡鍚?, class: 'primary', onClick: submit },
+      { label: '取消', onClick: () => true },
+      { label: '重命名', class: 'primary', onClick: submit },
     ],
   });
   setTimeout(() => {
@@ -2599,9 +2603,9 @@ function promptRename(filePath) {
 
 async function promptDelete(filePath, type = 'file') {
   const confirmed = await confirmDialog({
-    title: `鍒犻櫎${type === 'dir' ? '鏂囦欢澶? : '鏂囦欢'}`,
-    message: `纭畾瑕佸垹闄ゃ€?{filePath}銆嶅悧锛?{type === 'dir' ? '鍏朵腑鐨勬墍鏈夊唴瀹归兘浼氱Щ鍏ュ洖鏀剁珯銆? : '鏂囦欢浼氱Щ鍏ュ洖鏀剁珯銆?}`,
-    confirmLabel: '鍒犻櫎',
+    title: `删除${type === 'dir' ? '文件夹' : '文件'}`,
+    message: `确定要删除「${filePath}」吗？${type === 'dir' ? '其中的所有内容都会移入回收站。' : '文件会移入回收站。'}`,
+    confirmLabel: '删除',
     danger: true,
   });
   if (!confirmed) return;
@@ -2609,20 +2613,20 @@ async function promptDelete(filePath, type = 'file') {
     await api.invoke('file:delete', filePath);
     await refreshTree();
     await refreshFiles();
-    toast('宸插垹闄?, 'success');
+    toast('已删除', 'success');
   } catch (error) {
-    toast(error.message || '鍒犻櫎澶辫触', 'error');
+    toast(error.message || '删除失败', 'error');
   }
 }
 
-/* 鈹€鈹€ 宸ヤ綔鍖哄垏鎹?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 工作区 / 文件树 ────────────────────────────── */
 
 async function chooseWorkspace() {
   if (state.tabs.some((tab) => tab.dirty)) {
     const confirmed = await confirmDialog({
-      title: '鍒囨崲宸ヤ綔鍖?,
-      message: '褰撳墠鏈夋湭淇濆瓨鐨勬枃浠躲€傚垏鎹㈠墠浼氬厛淇濆瓨杩欎簺鏂囦欢銆?,
-      confirmLabel: '淇濆瓨骞剁户缁?,
+      title: '切换工作区',
+      message: '当前有未保存的文件。切换前会先保存这些文件。',
+      confirmLabel: '保存并继续',
     });
     if (!confirmed) return;
     const ok = await saveAll({ silent: true });
@@ -2632,14 +2636,14 @@ async function chooseWorkspace() {
     const payload = await api.invoke('workspace:choose');
     if (!payload) return;
     applyWorkspacePayload(payload);
-    toast('宸ヤ綔鍖哄凡鍒囨崲', 'success');
+    toast('工作区已切换', 'success');
     setTimeout(() => editorHost?.layout(), 100);
   } catch (error) {
-    toast(error.message || '鎵撳紑鏂囦欢澶瑰け璐?, 'error');
+    toast(error.message || '打开文件夹失败', 'error');
   }
 }
 
-/* 鈹€鈹€ 璁剧疆 / 甯姪 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 设置 / 帮助 ──────────────────────────────── */
 
 function showSettings() {
   const s = state.settings;
@@ -2647,13 +2651,13 @@ function showSettings() {
   content.className = 'settings-grid';
   content.innerHTML = `
     <div class="settings-section">
-      <div class="settings-section-title">缂栬緫鍣?/div>
+      <div class="settings-section-title">编辑器</div>
       <div class="setting-row">
-        <div class="setting-label"><b>瀛椾綋澶у皬</b><span>浠ｇ爜缂栬緫鍣ㄧ殑瀛楀彿</span></div>
+        <div class="setting-label"><b>字体大小</b><span>代码编辑器的字号</span></div>
         <div class="setting-control"><input type="number" class="num-input" id="setFontSize" min="10" max="32" value="${s.fontSize}" /></div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>缂╄繘瀹藉害</b><span>Tab 瀵瑰簲鐨勭┖鏍兼暟</span></div>
+        <div class="setting-label"><b>缩进宽度</b><span>Tab 对应的空格数</span></div>
         <div class="setting-control">
           <div class="seg-control" id="setTabSize">
             ${[2, 4, 8].map((n) => `<button data-value="${n}" class="${Number(s.tabSize) === n ? 'active' : ''}">${n}</button>`).join('')}
@@ -2661,53 +2665,53 @@ function showSettings() {
         </div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>鑷姩鎹㈣</b><span>闀胯鍦ㄧ紪杈戝櫒瀹藉害澶勬姌琛?/span></div>
+        <div class="setting-label"><b>自动换行</b><span>长行在编辑器宽度处折行</span></div>
         <div class="setting-control">
           <div class="seg-control" id="setWordWrap">
-            ${[['off', '鍏抽棴'], ['on', '寮€鍚?]].map(([v, label]) => `<button data-value="${v}" class="${s.wordWrap === v ? 'active' : ''}">${label}</button>`).join('')}
+            ${[['off', '关闭'], ['on', '开始']].map(([v, label]) => `<button data-value="${v}" class="${s.wordWrap === v ? 'active' : ''}">${label}</button>`).join('')}
           </div>
         </div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>缂╃暐鍥?/b><span>鍙充晶浠ｇ爜灏忓湴鍥?/span></div>
-        <div class="setting-control"><button class="switch ${s.minimap ? 'on' : ''}" id="setMinimap" aria-label="鍒囨崲缂╃暐鍥?></button></div>
+        <div class="setting-label"><b>缩略图</b><span>右侧代码小地图</span></div>
+        <div class="setting-control"><button class="switch ${s.minimap ? 'on' : ''}" id="setMinimap" aria-label="切换缩略图"></button></div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>瀛椾綋杩炲瓧</b><span>鍚敤 Cascadia / JetBrains Mono 杩炲瓧</span></div>
-        <div class="setting-control"><button class="switch ${s.fontLigatures ? 'on' : ''}" id="setLigatures" aria-label="鍒囨崲瀛椾綋杩炲瓧"></button></div>
-      </div>
-    </div>
-    <div class="settings-section">
-      <div class="settings-section-title">淇濆瓨涓庤繍琛?/div>
-      <div class="setting-row">
-        <div class="setting-label"><b>鑷姩淇濆瓨</b><span>鍋滄杈撳叆绾?0.9 绉掑悗鑷姩鍐欑洏</span></div>
-        <div class="setting-control"><button class="switch ${s.autoSave ? 'on' : ''}" id="setAutoSave" aria-label="鍒囨崲鑷姩淇濆瓨"></button></div>
-      </div>
-      <div class="setting-row">
-        <div class="setting-label"><b>AI 鎺у埗鏈嶅姟</b><span>浠呯洃鍚湰鏈哄洖鐜湴鍧€</span></div>
-        <div class="setting-control"><span class="muted" style="font-family:var(--mono);font-size:9.5px">${esc(state.ai.endpoint || '鏈惎鍔?)}</span></div>
+        <div class="setting-label"><b>字体连字</b><span>启用 Cascadia / JetBrains Mono 连字</span></div>
+        <div class="setting-control"><button class="switch ${s.fontLigatures ? 'on' : ''}" id="setLigatures" aria-label="切换字体连字"></button></div>
       </div>
     </div>
     <div class="settings-section">
-      <div class="settings-section-title">鍏充簬</div>
+      <div class="settings-section-title">保存与运行</div>
       <div class="setting-row">
-        <div class="setting-label"><b>Orbit IDE ${esc(state.appVersion)}</b><span>${state.isDev ? '寮€鍙戞瀯寤? : '姝ｅ紡鏋勫缓'} 路 Electron ${esc(window.orbit.versions.electron)}</span></div>
-        <div class="setting-control"><button class="mini-btn" id="openUserData">鎵撳紑鏁版嵁鐩綍</button></div>
+        <div class="setting-label"><b>自动保存</b><span>停止输入约 0.9 秒后自动写盘</span></div>
+        <div class="setting-control"><button class="switch ${s.autoSave ? 'on' : ''}" id="setAutoSave" aria-label="切换自动保存"></button></div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>缂栬瘧鍣ㄨ嚜鍔ㄥ尮閰?/b><span>${state.compilers.length} 涓伐鍏烽摼宸叉帰娴?/span></div>
-        <div class="setting-control"><button class="mini-btn" id="rescanFromSettings">${icon('refresh')} 閲嶆柊鎵弿</button></div>
+        <div class="setting-label"><b>AI 控制服务</b><span>仅监听本机回环地址</span></div>
+        <div class="setting-control"><span class="muted" style="font-family:var(--mono);font-size:9.5px">${esc(state.ai.endpoint || '未启动')}</span></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">关于</div>
+      <div class="setting-row">
+        <div class="setting-label"><b>Orbit IDE ${esc(state.appVersion)}</b><span>${state.isDev ? '开发构建' : '正式构建'} · Electron ${esc(window.orbit.versions.electron)}</span></div>
+        <div class="setting-control"><button class="mini-btn" id="openUserData">打开数据目录</button></div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label"><b>编译器自动匹配</b><span>${state.compilers.length} 个工具链已探测</span></div>
+        <div class="setting-control"><button class="mini-btn" id="rescanFromSettings">${icon('refresh')} 重新扫描</button></div>
       </div>
     </div>
   `;
   showModal({
-    title: '璁剧疆',
-    subtitle: '璋冩暣缂栫爜浣撻獙涓庤繍琛岀幆澧冦€?,
+    title: '设置',
+    subtitle: '调整编码体验与运行环境。',
     iconName: 'settings',
     className: 'wide',
     content,
     dismissible: true,
-    buttons: [{ label: '瀹屾垚', class: 'primary', onClick: () => true }],
+    buttons: [{ label: '完成', class: 'primary', onClick: () => true }],
   });
   hydrateIcons(content);
 
@@ -2742,35 +2746,36 @@ function showSettings() {
 
 function renderSettingsIfOpen() {
   if (!state.activeModal) return;
-  // 璁剧疆椤瑰嵆鏃舵洿鏂帮紝涓嶉噸寤哄脊绐楋紝閬垮厤杈撳叆鐒︾偣涓㈠け銆?}
+  // 设置项即时更新，不重建弹窗，避免输入焦点丢失。
+}
 
 function showHelp() {
   const content = document.createElement('div');
   content.innerHTML = `
     <div class="shortcut-grid">
       ${[
-        ['淇濆瓨', 'Ctrl+S'], ['鍏ㄩ儴淇濆瓨', 'Ctrl+Shift+S'], ['鏂板缓鏂囦欢', 'Ctrl+N'],
-        ['鎵撳紑鏂囦欢澶?, 'Ctrl+O'], ['蹇€熸墦寮€', 'Ctrl+P'], ['鍛戒护闈㈡澘', 'Ctrl+Shift+P'],
-        ['缂栬瘧', 'Ctrl+Shift+B'], ['杩愯', 'F5'], ['鍋滄杩愯', 'Shift+F5'],
-        ['搴曢儴闈㈡澘', 'Ctrl+`'], ['鍏抽棴鏍囩', 'Ctrl+W'], ['鍒囨崲渚ц竟鏍?, 'Ctrl+B'],
+        ['保存', 'Ctrl+S'], ['全部保存', 'Ctrl+Shift+S'], ['新建文件', 'Ctrl+N'],
+        ['打开文件夹', 'Ctrl+O'], ['快速打开', 'Ctrl+P'], ['命令面板', 'Ctrl+Shift+P'],
+        ['编译', 'Ctrl+Shift+B'], ['运行', 'F5'], ['停止运行', 'Shift+F5'],
+        ['底部面板', 'Ctrl+`'], ['关闭标签', 'Ctrl+W'], ['切换侧边栏', 'Ctrl+B'],
       ]
         .map(([label, key]) => `<div class="shortcut-row"><span>${label}</span><kbd>${key}</kbd></div>`)
         .join('')}
     </div>
-    <div class="modal-note">Orbit IDE 灏嗘湰鍦?AI 鎺у埗鎺ュ彛闄愬埗鍦?127.0.0.1锛屽苟瑕佹眰鍦?IDE 鍐呮壒鍑嗘瘡涓柊瀹㈡埛绔€侫PI 鏂囨。涓庢墍鏈夋搷浣滃垪琛ㄥ彲閫氳繃 AI 闈㈡澘鎵撳紑銆?/div>
+    <div class="modal-note">Orbit IDE 将本地 AI 控制接口限制在 127.0.0.1，并要求在 IDE 内批准每个新客户端。API 文档与所有操作列表可通过 AI 面板打开。</div>
     <div style="display:flex; gap:8px; margin-top:12px">
-      <button class="btn" id="helpApiDocs">${icon('external')} 鎵撳紑 AI API 鏂囨。</button>
-      <button class="btn ghost" id="helpSettings">${icon('settings')} 鎵撳紑璁剧疆</button>
+      <button class="btn" id="helpApiDocs">${icon('external')} 打开 AI API 文档</button>
+      <button class="btn ghost" id="helpSettings">${icon('settings')} 打开设置</button>
     </div>
   `;
   showModal({
-    title: '蹇嵎閿笌甯姪',
-    subtitle: `Orbit IDE ${state.appVersion} 路 鍙屾ā寮?AI 鍘熺敓缂栬緫鍣╜,
+    title: '快捷键与帮助',
+    subtitle: `Orbit IDE ${state.appVersion} · 双模式 AI 原生编辑器`,
     iconName: 'help',
     className: 'wide',
     content,
     dismissible: true,
-    buttons: [{ label: '鐭ラ亾浜?, class: 'primary', onClick: () => true }],
+    buttons: [{ label: '知道了', class: 'primary', onClick: () => true }],
   });
   hydrateIcons(content);
   $('#helpApiDocs', content).addEventListener('click', () => {
@@ -2783,7 +2788,7 @@ function showHelp() {
   });
 }
 
-/* 鈹€鈹€ 寮圭獥 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 弹窗 ──────────────────────────────────────── */
 
 function showModal({ title, subtitle, iconName = 'orbit', content, buttons = [], width = '', className = '', dismissible = true, onClose = null }) {
   closeModal({ silent: true });
@@ -2798,7 +2803,7 @@ function showModal({ title, subtitle, iconName = 'orbit', content, buttons = [],
     const closeButton = document.createElement('button');
     closeButton.className = 'modal-close';
     closeButton.innerHTML = icon('close');
-    closeButton.title = '鍏抽棴';
+    closeButton.title = '关闭';
     closeButton.addEventListener('click', () => closeModal());
     head.append(closeButton);
   }
@@ -2832,7 +2837,7 @@ function showModal({ title, subtitle, iconName = 'orbit', content, buttons = [],
         const outcome = button.onClick ? await button.onClick(close) : true;
         if (outcome !== false) close();
       } catch (error) {
-        toast(error.message || '鎿嶄綔澶辫触', 'error');
+        toast(error.message || '操作失败', 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = original;
@@ -2874,7 +2879,7 @@ function closeModal(options = {}) {
   setTimeout(maybeShowLogin, 260);
 }
 
-function confirmDialog({ title, message, confirmLabel = '纭畾', danger = false }) {
+function confirmDialog({ title, message, confirmLabel = '确定', danger = false }) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (value) => {
@@ -2888,9 +2893,9 @@ function confirmDialog({ title, message, confirmLabel = '纭畾', danger = fa
       iconName: danger ? 'warning' : 'info',
       dismissible: true,
       onClose: () => finish(false),
-      body: `<div class="field-hint">姝ゆ搷浣滀細绔嬪嵆鐢熸晥銆?/div>`,
+      body: `<div class="field-hint">此操作会立即生效。</div>`,
       buttons: [
-        { label: '鍙栨秷', onClick: () => { finish(false); return true; } },
+        { label: '取消', onClick: () => { finish(false); return true; } },
         { label: confirmLabel, class: danger ? 'danger' : 'primary', onClick: () => { finish(true); return true; } },
       ],
     });
@@ -2908,17 +2913,17 @@ async function confirmCloseApp() {
       resolve(value);
     };
     showModal({
-      title: '閫€鍑?Orbit IDE锛?,
-      subtitle: `${dirty.length} 涓枃浠舵湁鏈繚瀛樼殑淇敼銆俙,
+      title: '退出 Orbit IDE？',
+      subtitle: `${dirty.length} 个文件有未保存的修改。`,
       iconName: 'warning',
       dismissible: true,
       onClose: () => finish(false),
-      body: `<div class="field-hint">${dirty.map((tab) => esc(tab.name)).join('銆?)}</div>`,
+      body: `<div class="field-hint">${dirty.map((tab) => esc(tab.name)).join('、')}</div>`,
       buttons: [
-        { label: '鍙栨秷', onClick: () => { finish(false); return true; } },
-        { label: '涓嶄繚瀛橀€€鍑?, onClick: () => { finish(true); return true; } },
+        { label: '取消', onClick: () => { finish(false); return true; } },
+        { label: '不保存退出', onClick: () => { finish(true); return true; } },
         {
-          label: '鍏ㄩ儴淇濆瓨骞堕€€鍑?,
+          label: '全部保存并退出',
           class: 'primary',
           onClick: async () => {
             const ok = await saveAll({ silent: true });
@@ -2931,45 +2936,45 @@ async function confirmCloseApp() {
   });
 }
 
-/* 鈹€鈹€ 鍛戒护闈㈡澘 / 蹇€熸墦寮€ 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 命令面板 / 快速打开 ──────────────────────── */
 
 function commandItems() {
   const tab = activeTab();
   const items = [
-    { id: 'mode', label: state.mode === 'oi' ? '鍒囨崲鍒板紑鍙戞ā寮? : '鍒囨崲鍒?OI 妯″紡', detail: state.mode === 'oi' ? '澶氳瑷€' : 'C/C++', icon: 'orbit', shortcut: '', action: () => switchMode(state.mode === 'oi' ? 'dev' : 'oi') },
-    { id: 'new-file', label: '鏂板缓鏂囦欢', icon: 'plus', shortcut: 'Ctrl+N', action: () => promptNewFile(tab ? dirname(tab.path) : '') },
-    { id: 'new-folder', label: '鏂板缓鏂囦欢澶?, icon: 'folder-plus', action: () => promptNewFolder(tab ? dirname(tab.path) : '') },
-    { id: 'open-folder', label: '鎵撳紑鏂囦欢澶光€?, icon: 'folder-open', shortcut: 'Ctrl+O', action: () => chooseWorkspace() },
-    { id: 'save', label: '淇濆瓨鏂囦欢', icon: 'save', shortcut: 'Ctrl+S', action: () => saveActive() },
-    { id: 'save-all', label: '鍏ㄩ儴淇濆瓨', icon: 'save', shortcut: 'Ctrl+Shift+S', action: () => saveAll() },
-    { id: 'close-tab', label: '鍏抽棴褰撳墠鏍囩椤?, icon: 'close', shortcut: 'Ctrl+W', action: () => tab && closeTab(tab.path) },
-    { id: 'build', label: '缂栬瘧褰撳墠鏂囦欢', icon: 'hammer', shortcut: 'Ctrl+Shift+B', action: () => buildActive() },
-    { id: 'run', label: '杩愯褰撳墠鏂囦欢', icon: 'play', shortcut: 'F5', action: () => runActive() },
-    { id: 'stop', label: '鍋滄杩愯', icon: 'stop', shortcut: 'Shift+F5', action: () => stopRun() },
-    { id: 'tests', label: '鎵撳紑 OI 娴嬭瘯鐐?, icon: 'flask', action: () => { if (state.mode === 'dev') switchMode('oi'); else openPanel('tests'); } },
-    { id: 'panel', label: '鍒囨崲搴曢儴闈㈡澘', icon: 'panel', shortcut: 'Ctrl+`', action: () => togglePanel() },
-    { id: 'scan', label: '閲嶆柊鎵弿缂栬瘧鍣?, icon: 'refresh', action: () => { setActivity('compilers'); scanCompilers(); } },
-    { id: 'add-compiler', label: '鎵嬪姩娣诲姞缂栬瘧鍣ㄢ€?, icon: 'plus', action: () => { setActivity('compilers'); browseCompiler(); } },
-    { id: 'ai', label: '鎵撳紑 AI 鎺ュ叆闈㈡澘', icon: 'sparkles', action: () => openAIDrawer() },
-    { id: 'settings', label: '鎵撳紑璁剧疆', icon: 'settings', action: () => showSettings() },
-    { id: 'help', label: '蹇嵎閿笌甯姪', icon: 'help', action: () => showHelp() },
-    { id: 'docs', label: '鏌ョ湅 AI API 鏂囨。', icon: 'external', action: () => api.invoke('ai:openDocs').catch(() => {}) },
-    { id: 'format', label: '鏍煎紡鍖栧綋鍓嶆枃妗?, icon: 'wand', action: () => formatActive() },
-    { id: 'copy-path', label: '澶嶅埗褰撳墠鏂囦欢璺緞', icon: 'copy', action: () => tab && copyText(tab.path) },
-    { id: 'sidebar', label: '鍒囨崲渚ц竟鏍?, icon: 'panel', shortcut: 'Ctrl+B', action: () => toggleSidebar() },
+    { id: 'mode', label: state.mode === 'oi' ? '切换到开发模式' : '切换到 OI 模式', detail: state.mode === 'oi' ? '多语言' : 'C/C++', icon: 'orbit', shortcut: '', action: () => switchMode(state.mode === 'oi' ? 'dev' : 'oi') },
+    { id: 'new-file', label: '新建文件', icon: 'plus', shortcut: 'Ctrl+N', action: () => promptNewFile(tab ? dirname(tab.path) : '') },
+    { id: 'new-folder', label: '新建文件夹', icon: 'folder-plus', action: () => promptNewFolder(tab ? dirname(tab.path) : '') },
+    { id: 'open-folder', label: '打开文件夹…', icon: 'folder-open', shortcut: 'Ctrl+O', action: () => chooseWorkspace() },
+    { id: 'save', label: '保存文件', icon: 'save', shortcut: 'Ctrl+S', action: () => saveActive() },
+    { id: 'save-all', label: '全部保存', icon: 'save', shortcut: 'Ctrl+Shift+S', action: () => saveAll() },
+    { id: 'close-tab', label: '关闭当前标签页', icon: 'close', shortcut: 'Ctrl+W', action: () => tab && closeTab(tab.path) },
+    { id: 'build', label: '编译当前文件', icon: 'hammer', shortcut: 'Ctrl+Shift+B', action: () => buildActive() },
+    { id: 'run', label: '运行当前文件', icon: 'play', shortcut: 'F5', action: () => runActive() },
+    { id: 'stop', label: '停止运行', icon: 'stop', shortcut: 'Shift+F5', action: () => stopRun() },
+    { id: 'tests', label: '打开 OI 测试点', icon: 'flask', action: () => { if (state.mode === 'dev') switchMode('oi'); else openPanel('tests'); } },
+    { id: 'panel', label: '切换底部面板', icon: 'panel', shortcut: 'Ctrl+`', action: () => togglePanel() },
+    { id: 'scan', label: '重新扫描编译器', icon: 'refresh', action: () => { setActivity('compilers'); scanCompilers(); } },
+    { id: 'add-compiler', label: '手动添加编译器…', icon: 'plus', action: () => { setActivity('compilers'); browseCompiler(); } },
+    { id: 'ai', label: '打开 AI 接入面板', icon: 'sparkles', action: () => openAIDrawer() },
+    { id: 'settings', label: '打开设置', icon: 'settings', action: () => showSettings() },
+    { id: 'help', label: '快捷键与帮助', icon: 'help', action: () => showHelp() },
+    { id: 'docs', label: '查看 AI API 文档', icon: 'external', action: () => api.invoke('ai:openDocs').catch(() => {}) },
+    { id: 'format', label: '格式化当前文档', icon: 'wand', action: () => formatActive() },
+    { id: 'copy-path', label: '复制当前文件路径', icon: 'copy', action: () => tab && copyText(tab.path) },
+    { id: 'sidebar', label: '切换侧边栏', icon: 'panel', shortcut: 'Ctrl+B', action: () => toggleSidebar() },
   ];
   if (tab) {
-    items.splice(7, 0, { id: 'reveal', label: '鍦ㄨ祫婧愮鐞嗗櫒涓樉绀哄綋鍓嶆枃浠?, icon: 'external', action: () => api.invoke('workspace:reveal', tab.path).catch(() => {}) });
+    items.splice(7, 0, { id: 'reveal', label: '在资源管理器中显示当前文件', icon: 'external', action: () => api.invoke('workspace:reveal', tab.path).catch(() => {}) });
   }
   return items;
 }
 
 function openCommandPalette() {
   openLauncher({
-    placeholder: '杈撳叆鍛戒护鍚嶇О鈥?,
+    placeholder: '输入命令名称…',
     hint: 'Ctrl+Shift+P',
     items: commandItems(),
-    empty: '娌℃湁鍖归厤鐨勫懡浠?,
+    empty: '没有匹配的命令',
   });
 }
 
@@ -2983,10 +2988,10 @@ async function openQuickOpen() {
     action: () => openFile(file.path),
   }));
   openLauncher({
-    placeholder: '鎸夋枃浠跺悕鎼滅储鈥?,
+    placeholder: '按文件名搜索…',
     hint: 'Ctrl+P',
     items,
-    empty: '娌℃湁鍖归厤鐨勬枃浠?,
+    empty: '没有匹配的文件',
   });
 }
 
@@ -3073,7 +3078,7 @@ function executeLauncherItem(item) {
     try {
       item.action?.();
     } catch (error) {
-      toast(error.message || '鎵ц澶辫触', 'error');
+      toast(error.message || '执行失败', 'error');
     }
   }, 20);
 }
@@ -3099,20 +3104,20 @@ function fuzzyScore(query, text) {
 
 async function formatActive() {
   if (!activeTab()) {
-    toast('娌℃湁鎵撳紑鐨勬枃浠?, 'warning');
+    toast('没有打开的文件', 'warning');
     return;
   }
   const result = await editorHost.format();
   if (result.formatted && result.changed) {
-    toast('鏂囨。宸叉牸寮忓寲', 'success', 2000);
+    toast('文档已格式化', 'success', 2000);
   } else if (result.formatted) {
-    toast('鏂囨。宸茬粡鏄鑼冩牸寮?, 'info', 2000);
+    toast('文档已经是规范格式', 'info', 2000);
   } else {
-    toast(`${languageMeta(activeTab().language).label} 鏆傛棤鍐呯疆鏍煎紡鍖栧櫒`, 'warning', 3000);
+    toast(`${languageMeta(activeTab().language).label} 暂无内置格式化器`, 'warning', 3000);
   }
 }
 
-/* 鈹€鈹€ 鍙抽敭鑿滃崟 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 右键菜单 ──────────────────────────────────── */
 
 function showContextMenu(x, y, items) {
   hideContextMenu();
@@ -3146,7 +3151,7 @@ function hideContextMenu() {
   dom.contextMenu.classList.remove('open');
 }
 
-/* 鈹€鈹€ 娲诲姩鏍?/ 渚ц竟鏍?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 活动栏 / 侧边栏 ───────────────────────────── */
 
 function setActivity(view, options = {}) {
   state.activity = view;
@@ -3199,7 +3204,7 @@ function toggleSidebar() {
   setTimeout(() => editorHost?.layout(), 260);
 }
 
-/* 鈹€鈹€ 缁戝畾 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 绑定 ──────────────────────────────────────── */
 
 function bindWindowControls() {
   dom.winMin.addEventListener('click', () => api.invoke('window:minimize'));
@@ -3218,7 +3223,7 @@ function bindWindowControls() {
 function updateMaxIcon(maximized) {
   const button = dom.winMax;
   button.innerHTML = icon(maximized ? 'restore' : 'maximize');
-  button.title = maximized ? '杩樺師' : '鏈€澶у寲';
+  button.title = maximized ? '还原' : '最大化';
 }
 
 function bindModeSwitch() {
@@ -3237,13 +3242,13 @@ function bindTabsActions() {
   $('#btn-tab-more').addEventListener('click', (event) => {
     const tab = activeTab();
     const items = [
-      { label: '鏂板缓鏂囦欢', icon: 'plus', action: () => promptNewFile() },
-      { label: '鍏ㄩ儴淇濆瓨', icon: 'save', action: () => saveAll() },
-      { label: '鍏ㄩ儴鍏抽棴', icon: 'close', action: () => closeAllTabs() },
+      { label: '新建文件', icon: 'plus', action: () => promptNewFile() },
+      { label: '全部保存', icon: 'save', action: () => saveAll() },
+      { label: '全部关闭', icon: 'close', action: () => closeAllTabs() },
     ];
     if (tab) {
-      items.unshift({ label: '鍏抽棴褰撳墠鏍囩椤?, icon: 'close', action: () => closeTab(tab.path) });
-      items.splice(2, 0, { label: '澶嶅埗褰撳墠鏂囦欢璺緞', icon: 'copy', action: () => copyText(tab.path) });
+      items.unshift({ label: '关闭当前标签页', icon: 'close', action: () => closeTab(tab.path) });
+      items.splice(2, 0, { label: '复制当前文件路径', icon: 'copy', action: () => copyText(tab.path) });
     }
     showContextMenu(event.clientX - 120, event.clientY + 10, items);
   });
@@ -3255,7 +3260,7 @@ function bindExplorer() {
   $('#btn-refresh-tree').addEventListener('click', async () => {
     await refreshTree();
     await refreshFiles();
-    toast('鏂囦欢鏍戝凡鍒锋柊', 'success', 1600);
+    toast('文件树已刷新', 'success', 1600);
   });
   $('#btn-switch-workspace').addEventListener('click', () => chooseWorkspace());
   $('#btn-collapse-tree').addEventListener('click', () => {
@@ -3313,16 +3318,17 @@ function bindPanel() {
       renderStatus();
       renderCompilers();
       const std = state.compilers.find((item) => item.id === compilerId)?.standards?.find((item) => item.id === standard);
-      toast(`C++ 鏍囧噯宸插垏鎹负 ${std?.label || standard}`, 'success', 1800);
+      toast(`C++ 标准已切换为 ${std?.label || standard}`, 'success', 1800);
     } catch (error) {
-      toast(error.message || '鍒囨崲鏍囧噯澶辫触', 'error');
+      toast(error.message || '切换标准失败', 'error');
     }
   });
   dom.statusAI.addEventListener('click', () => openAIDrawer());
 }
 
 function bindEditorFloats() {
-  // 娴姩鎸夐挳鍦?bindExplorer 涓粦瀹氾紝淇濇寔鍏ュ彛闆嗕腑銆?}
+  // 浮动按钮在 bindExplorer 中绑定，保持入口集中。
+}
 
 function bindTerminal() {
   dom.terminalInput.addEventListener('keydown', (event) => {
@@ -3357,8 +3363,8 @@ function bindTests() {
     event.preventDefault();
     const id = card.dataset.id;
     showContextMenu(event.clientX, event.clientY, [
-      { label: '杩愯姝ゆ祴璇曠偣', icon: 'play', action: () => runSingleTest(id) },
-      { label: '鍒犻櫎姝ゆ祴璇曠偣', icon: 'trash', danger: true, action: () => deleteTestCase(id) },
+      { label: '运行此测试点', icon: 'play', action: () => runSingleTest(id) },
+      { label: '删除此测试点', icon: 'trash', danger: true, action: () => deleteTestCase(id) },
     ]);
   });
 }
@@ -3381,7 +3387,7 @@ function bindEvents() {
   api.on('ai:login-request', (request) => {
     enqueueLogin(request);
     if (!document.body.classList.contains('ai-open')) {
-      toast(`${request.clientName} 璇锋眰鎺ュ叆 Orbit IDE`, 'warning', 5000);
+      toast(`${request.clientName} 请求接入 Orbit IDE`, 'warning', 5000);
     }
     openAIDrawer();
   });
@@ -3424,7 +3430,8 @@ function bindEvents() {
       tab.dirty = false;
       renderTabs();
     } catch {
-      // 鏂囦欢鍙兘宸茶鍒犻櫎銆?    }
+      // 文件可能已被删除。
+    }
   });
   api.on('workspace:renamed', ({ from, to }) => {
     const affected = state.tabs.filter((tab) => tab.path === from || tab.path.startsWith(`${from}/`));
@@ -3488,7 +3495,7 @@ function bindEvents() {
   window.addEventListener('online', () => {});
 }
 
-/* 鈹€鈹€ 娓叉煋杩涚▼妗ワ紙渚涗富杩涚▼ / AI 璋冪敤锛?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 渲染进程桥（供主进程 / AI 调用）─────────── */
 
 async function handleRendererCall(action, payload) {
   switch (action) {
@@ -3499,7 +3506,7 @@ async function handleRendererCall(action, payload) {
       return editorState(tab);
     }
     case 'editor.setContent': {
-      if (!editorHost?.editor.getModel()) throw new Error('娌℃湁娲诲姩缂栬緫鍣?);
+      if (!editorHost?.editor.getModel()) throw new Error('没有活动编辑器');
       editorHost.setContent(payload.content);
       scheduleEditorState();
       const tab = activeTab();
@@ -3510,17 +3517,17 @@ async function handleRendererCall(action, payload) {
       return editorState();
     }
     case 'editor.insert': {
-      if (!editorHost?.editor.getModel()) throw new Error('娌℃湁娲诲姩缂栬緫鍣?);
+      if (!editorHost?.editor.getModel()) throw new Error('没有活动编辑器');
       editorHost.insert(payload.text, payload.position);
       return editorState();
     }
     case 'editor.replace': {
-      if (!editorHost?.editor.getModel()) throw new Error('娌℃湁娲诲姩缂栬緫鍣?);
+      if (!editorHost?.editor.getModel()) throw new Error('没有活动编辑器');
       editorHost.replace(payload.range, payload.text);
       return editorState();
     }
     case 'editor.select': {
-      if (!editorHost?.editor.getModel()) throw new Error('娌℃湁娲诲姩缂栬緫鍣?);
+      if (!editorHost?.editor.getModel()) throw new Error('没有活动编辑器');
       editorHost.select(payload.startLine, payload.startColumn, payload.endLine, payload.endColumn);
       return editorState();
     }
@@ -3555,14 +3562,14 @@ async function handleRendererCall(action, payload) {
       const nonCpp = state.tabs.filter((tab) => tab.language !== 'cpp' && tab.language !== 'c');
       if (nonCpp.length && payload.source === 'user') {
         const confirmed = await confirmDialog({
-          title: '鍒囨崲鍒?OI 妯″紡',
-          message: `OI 妯″紡浠呮敮鎸?C/C++銆傚皢淇濆瓨骞跺叧闂?${nonCpp.length} 涓潪 C/C++ 鏍囩椤点€俙,
-          confirmLabel: '缁х画鍒囨崲',
+          title: '切换到 OI 模式',
+          message: `OI 模式仅支持 C/C++。将保存并关闭 ${nonCpp.length} 个非 C/C++ 标签页。`,
+          confirmLabel: '继续切换',
         });
         if (!confirmed) return { cancelled: true, closedTabs: [] };
       }
       const saved = await saveAll({ silent: true });
-      if (!saved) throw new Error('淇濆瓨鏂囦欢澶辫触锛屽凡鍙栨秷妯″紡鍒囨崲');
+      if (!saved) throw new Error('保存文件失败，已取消模式切换');
       const closed = [];
       for (const tab of nonCpp) {
         await closeTab(tab.path, { force: true, silent: true, activate: false });
@@ -3594,7 +3601,7 @@ async function handleRendererCall(action, payload) {
       return { ok: true };
     }
     default:
-      throw new Error(`鏈煡鐨勭晫闈㈡搷浣滐細${action}`);
+      throw new Error(`未知的界面操作：${action}`);
   }
 }
 
@@ -3634,7 +3641,7 @@ function scheduleEditorState() {
   }, 150);
 }
 
-/* 鈹€鈹€ 閿洏 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 键盘 ──────────────────────────────────────── */
 
 function bindKeyboard() {
   window.addEventListener(
@@ -3728,7 +3735,7 @@ function cycleTab(direction) {
   activateTab(state.tabs[next]);
 }
 
-/* 鈹€鈹€ 灏哄鎷栨嫿 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 尺寸拖拽 ──────────────────────────────────── */
 
 function bindResizers() {
   const sidebar = dom.sidebar;
@@ -3770,7 +3777,7 @@ function bindResizers() {
   });
 }
 
-/* 鈹€鈹€ 鍚姩鍏ュ彛 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€ */
+/* ── 启动入口 ──────────────────────────────────── */
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', boot, { once: true });
