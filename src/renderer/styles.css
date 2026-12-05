@@ -3518,7 +3518,7 @@ button.status-item:hover {
   line-height: 1.6;
 }
 
-/* 鍝嶅簲寮?*/
+/* 响应式 */
 @media (max-width: 1280px) {
   .welcome-inner {
     gap: 30px;

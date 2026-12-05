@@ -48,7 +48,7 @@ internal static class Program
         if (!File.Exists(runtime))
         {
             Log("runtime missing: " + runtime);
-            MessageBox.Show("鎵句笉鍒?OrbitRuntime.exe銆俓n璇风‘璁ゆ暣涓▼搴忔枃浠跺す瀹屾暣瑙ｅ帇鍚庡啀杩愯銆?, "Orbit IDE 鍚姩澶辫触", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("找不到 OrbitRuntime.exe。\n请确认整个程序文件夹完整解压后再运行。", "Orbit IDE 启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
 
@@ -88,8 +88,8 @@ internal static class Program
             if (exitCode != 0 && (DateTime.Now - started).TotalSeconds < 15)
             {
                 MessageBox.Show(
-                    "Orbit IDE 杩愯鏃跺惎鍔ㄥけ璐ワ紙閫€鍑虹爜 " + exitCode + "锛夈€俓n\n璇婃柇鏃ュ織锛歕n" + logFile,
-                    "Orbit IDE 鍚姩澶辫触",
+                    "Orbit IDE 运行时启动失败（退出码 " + exitCode + "）。\n\n诊断日志：\n" + logFile,
+                    "Orbit IDE 启动失败",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error
                 );
@@ -99,8 +99,8 @@ internal static class Program
         {
             Log("launcher exception: " + ex);
             MessageBox.Show(
-                "鏃犳硶鍚姩 Orbit IDE 杩愯鏃躲€俓n\n" + ex.Message + "\n\n璇婃柇鏃ュ織锛歕n" + logFile,
-                "Orbit IDE 鍚姩澶辫触",
+                "无法启动 Orbit IDE 运行时。\n\n" + ex.Message + "\n\n诊断日志：\n" + logFile,
+                "Orbit IDE 启动失败",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );
