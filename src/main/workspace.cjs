@@ -261,8 +261,15 @@ class WorkspaceService {
     if (target === this.root) throw new WorkspaceError('不能删除工作区根目录', 'FORBIDDEN');
     const stat = await fsp.stat(target);
     if (stat.isFile()) this.assertOiPolicy(target);
-    // The confirmation only authorizes moving to the trash.
-    await shell.trashItem(target);
+    // 确认对话框只授权"移入回收站"；回收站不可用时保留原件，不降级为永久删除。
+    try {
+      await shell.trashItem(target);
+    } catch {
+      throw new WorkspaceError(
+        '无法移入回收站，文件未删除（该位置可能不支持回收站）',
+        'TRASH_UNAVAILABLE'
+      );
+    }
     return { path: this.relative(target), type: stat.isDirectory() ? 'dir' : 'file' };
   }
 

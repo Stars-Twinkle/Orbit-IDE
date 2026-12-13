@@ -419,6 +419,8 @@ function createWindow() {
   });
   win.webContents.on('render-process-gone', (event, details) => {
     startupLog(`renderer gone reason=${details?.reason} exitCode=${details?.exitCode}`);
+    // 渲染进程已不可用，无法再走"确认关闭"流程，放行关闭以免窗口永远关不掉。
+    allowClose = true;
   });
   win.webContents.on('console-message', (event, level, message, line, sourceId) => {
     if (level >= 2) startupLog(`renderer console[${level}] ${message} (${sourceId}:${line})`);

@@ -60,7 +60,11 @@ const { WorkspaceService } = require('../src/main/workspace.cjs');
 
   await workspace.create('keep.cpp', 'file', 'keep');
   const assert = require('node:assert/strict');
-  await assert.rejects(workspace.remove('keep.cpp'), /Trash unavailable/);
+  await assert.rejects(workspace.remove('keep.cpp'), (error) => {
+    assert.equal(error.code, 'TRASH_UNAVAILABLE');
+    assert.match(error.message, /无法移入回收站/);
+    return true;
+  });
   assert.equal(await fsp.readFile(path.join(root, 'keep.cpp'), 'utf8'), 'keep');
   await workspace.rename('src', 'source');
   console.log('rename folder:', fs.existsSync(path.join(root, 'source')));

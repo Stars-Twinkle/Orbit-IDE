@@ -988,12 +988,15 @@ async function saveTab(tab, options = {}) {
     tab.savedVersion = version;
     tab.content = content;
     tab.size = content.length;
+    // 写盘成功后即使编辑器里又产生了新改动也算保存成功：新内容由下一个排队任务负责，
+    // 调用方用 tab.dirty 判断"仍有未保存的修改"，避免把这种情况误报成保存失败。
     tab.dirty = model.getAlternativeVersionId() !== version;
     renderTabs();
     updateWindowTitle();
-    if (tab.dirty || saveQueues.get(target) !== write) return false;
+    if (saveQueues.get(target) !== write) return true;
     if (!options.silent) {
-      toast(`已保存 ${tab.name}`, 'success', 1600);
+      if (tab.dirty) toast(`已保存 ${tab.name}，仍有新的修改未保存`, 'warning', 2200);
+      else toast(`已保存 ${tab.name}`, 'success', 1600);
       setBuildStatus('已保存', 'ok');
       setTimeout(() => setBuildStatus('就绪'), 1800);
     }
@@ -1020,7 +1023,9 @@ async function saveAll(options = {}) {
     if (!ok) success = false;
   }
   if (!options.silent) {
-    if (success) toast(dirtyTabs.length ? `已保存 ${dirtyTabs.length} 个文件` : '没有需要保存的修改', 'success', 1800);
+    const stillDirty = state.tabs.some((tab) => tab.dirty);
+    if (success && stillDirty) toast('已保存，但仍有新的修改未保存', 'warning', 2200);
+    else if (success) toast(dirtyTabs.length ? `已保存 ${dirtyTabs.length} 个文件` : '没有需要保存的修改', 'success', 1800);
     else toast('部分文件保存失败', 'error');
   }
   return success && !state.tabs.some((tab) => tab.dirty);
@@ -2926,7 +2931,7 @@ async function confirmCloseApp() {
       done = true;
       resolve(value);
     };
-    showModal({
+    const modal = showModal({
       title: '退出 Orbit IDE？',
       subtitle: `${dirty.length} 个文件有未保存的修改。`,
       iconName: 'warning',
@@ -2947,6 +2952,7 @@ async function confirmCloseApp() {
         },
       ],
     });
+    if (!modal) finish(false);
   });
 }
 
