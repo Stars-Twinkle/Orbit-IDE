@@ -380,6 +380,7 @@ function registerAppProtocol() {
 }
 
 function createWindow() {
+  allowClose = false;
   const saved = settings.get('windowBounds', null) || {};
   const width = Math.min(Math.max(Number(saved.width) || 1440, 1120), 2560);
   const height = Math.min(Math.max(Number(saved.height) || 900, 700), 1600);
@@ -447,20 +448,21 @@ function createWindow() {
   win.on('move', saveBoundsDebounced);
   win.on('maximize', () => broadcast('window:state', { maximized: true }));
   win.on('unmaximize', () => broadcast('window:state', { maximized: false }));
+  let confirmingClose = false;
   win.on('close', (event) => {
     if (allowClose || isQuitting) return;
     event.preventDefault();
+    if (confirmingClose) return;
+    confirmingClose = true;
     callRenderer('app.confirmClose', {}, 120_000)
       .then((canClose) => {
-        if (canClose) {
+        if (canClose === true && !win.isDestroyed()) {
           allowClose = true;
           win.close();
         }
       })
-      .catch(() => {
-        allowClose = true;
-        win.close();
-      });
+      .catch((error) => startupLog('Close cancelled: ' + error.message))
+      .finally(() => { confirmingClose = false; });
   });
   win.on('closed', () => {
     mainWindow = null;

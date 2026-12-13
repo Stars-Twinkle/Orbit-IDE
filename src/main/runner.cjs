@@ -110,6 +110,7 @@ function createProcess(executable, args, options = {}) {
     let stdout = '';
     let stderr = '';
     let truncated = false;
+    let stdoutTruncated = false;
     let timedOut = false;
     let settled = false;
     const started = Date.now();
@@ -121,6 +122,7 @@ function createProcess(executable, args, options = {}) {
       const text = chunk.toString('utf8');
       if (stream === 'stdout') {
         if (stdout.length + text.length > MAX_OUTPUT) {
+          stdoutTruncated = true;
           stdout += text.slice(0, Math.max(0, MAX_OUTPUT - stdout.length));
           truncated = true;
         } else stdout += text;
@@ -130,8 +132,8 @@ function createProcess(executable, args, options = {}) {
       } else stderr += text;
       onData({ stream, data: text });
     };
-    child.stdout.on('data', (chunk) => push('stdout', chunk));
-    child.stderr.on('data', (chunk) => push('stderr', chunk));
+    child.stdout.setEncoding('utf8').on('data', (chunk) => push('stdout', chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => push('stderr', chunk));
     const finish = (code, signal) => {
       if (settled) return;
       settled = true;
@@ -146,6 +148,7 @@ function createProcess(executable, args, options = {}) {
         timedOut,
         durationMs: Date.now() - started,
         truncated,
+        stdoutTruncated,
         child,
       };
       resolve(result);
@@ -621,8 +624,8 @@ class Runner {
       }
       this.emit({ type: 'run-output', runId, stream, data: text });
     };
-    child.stdout.on('data', (chunk) => push('stdout', chunk));
-    child.stderr.on('data', (chunk) => push('stderr', chunk));
+    child.stdout.setEncoding('utf8').on('data', (chunk) => push('stdout', chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => push('stderr', chunk));
     const finish = (code, signal) => {
       clearTimeout(timer);
       this.active.delete(runId);
@@ -703,6 +706,7 @@ class Runner {
       let status;
       if (run.timedOut) status = 'timeout';
       else if (run.code !== 0) status = 'runtime-error';
+      else if (run.stdoutTruncated) status = 'output-limit';
       else if (!hasExpected) status = 'no-expected';
       else status = actual === expected ? 'passed' : 'wrong-answer';
       results.push({

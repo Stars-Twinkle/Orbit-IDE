@@ -261,12 +261,8 @@ class WorkspaceService {
     if (target === this.root) throw new WorkspaceError('不能删除工作区根目录', 'FORBIDDEN');
     const stat = await fsp.stat(target);
     if (stat.isFile()) this.assertOiPolicy(target);
-    try {
-      await shell.trashItem(target);
-    } catch {
-      if (stat.isDirectory()) await fsp.rm(target, { recursive: true, force: true });
-      else await fsp.unlink(target);
-    }
+    // The confirmation only authorizes moving to the trash.
+    await shell.trashItem(target);
     return { path: this.relative(target), type: stat.isDirectory() ? 'dir' : 'file' };
   }
 

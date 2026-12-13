@@ -12,6 +12,7 @@ Module._load = function patched(request, parent, isMain) {
     return {
       shell: {
         async trashItem(target) {
+          if (path.basename(target) === 'keep.cpp') throw new Error('Trash unavailable');
           await fsp.rm(target, { recursive: true, force: true });
         },
       },
@@ -57,6 +58,10 @@ const { WorkspaceService } = require('../src/main/workspace.cjs');
   console.log('path traversal blocked:', traversal);
   if (!traversal) throw new Error('路径穿越未被阻止');
 
+  await workspace.create('keep.cpp', 'file', 'keep');
+  const assert = require('node:assert/strict');
+  await assert.rejects(workspace.remove('keep.cpp'), /Trash unavailable/);
+  assert.equal(await fsp.readFile(path.join(root, 'keep.cpp'), 'utf8'), 'keep');
   await workspace.rename('src', 'source');
   console.log('rename folder:', fs.existsSync(path.join(root, 'source')));
   await workspace.remove('source');
