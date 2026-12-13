@@ -10,7 +10,14 @@ const { quoteCmd } = require('./compilers.cjs');
 const { languageForPath, isOiAllowed } = require('./languages.cjs');
 
 const IS_WIN = process.platform === 'win32';
-const MAX_OUTPUT = 2 * 1024 * 1024;
+const DEFAULT_MAX_OUTPUT = 2 * 1024 * 1024;
+
+// 输出上限默认 2M（按字符累计，中文会比字节数占用更多内存）。
+// ORBIT_MAX_OUTPUT 供测试注入更小的上限，避免回归测试真的写出 2 MB。
+function maxOutput() {
+  const override = Number(process.env.ORBIT_MAX_OUTPUT);
+  return Number.isFinite(override) && override > 0 ? override : DEFAULT_MAX_OUTPUT;
+}
 
 function nowId() {
   return crypto.randomBytes(8).toString('hex');
@@ -110,28 +117,32 @@ function createProcess(executable, args, options = {}) {
     let stdout = '';
     let stderr = '';
     let truncated = false;
+    let stdoutTruncated = false;
     let timedOut = false;
     let settled = false;
+    const limit = maxOutput();
     const started = Date.now();
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child);
     }, timeout);
     const push = (stream, chunk) => {
-      const text = chunk.toString('utf8');
+      // 流已 setEncoding('utf8')，chunk 是字符串；保留兜底以兼容直接调用。
+      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
       if (stream === 'stdout') {
-        if (stdout.length + text.length > MAX_OUTPUT) {
-          stdout += text.slice(0, Math.max(0, MAX_OUTPUT - stdout.length));
+        if (stdout.length + text.length > limit) {
+          stdoutTruncated = true;
+          stdout += text.slice(0, Math.max(0, limit - stdout.length));
           truncated = true;
         } else stdout += text;
-      } else if (stderr.length + text.length > MAX_OUTPUT) {
-        stderr += text.slice(0, Math.max(0, MAX_OUTPUT - stderr.length));
+      } else if (stderr.length + text.length > limit) {
+        stderr += text.slice(0, Math.max(0, limit - stderr.length));
         truncated = true;
       } else stderr += text;
       onData({ stream, data: text });
     };
-    child.stdout.on('data', (chunk) => push('stdout', chunk));
-    child.stderr.on('data', (chunk) => push('stderr', chunk));
+    child.stdout.setEncoding('utf8').on('data', (chunk) => push('stdout', chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => push('stderr', chunk));
     const finish = (code, signal) => {
       if (settled) return;
       settled = true;
@@ -146,6 +157,7 @@ function createProcess(executable, args, options = {}) {
         timedOut,
         durationMs: Date.now() - started,
         truncated,
+        stdoutTruncated,
         child,
       };
       resolve(result);
@@ -608,21 +620,22 @@ class Runner {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    const limit = maxOutput();
     const timeout = Math.max(1000, Math.min(Number(options.timeoutMs) || 60_000, 600_000));
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child);
     }, timeout);
     const push = (stream, chunk) => {
-      const text = chunk.toString('utf8');
-      if (stdout.length + stderr.length < MAX_OUTPUT) {
+      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+      if (stdout.length + stderr.length < limit) {
         if (stream === 'stdout') stdout += text;
         else stderr += text;
       }
       this.emit({ type: 'run-output', runId, stream, data: text });
     };
-    child.stdout.on('data', (chunk) => push('stdout', chunk));
-    child.stderr.on('data', (chunk) => push('stderr', chunk));
+    child.stdout.setEncoding('utf8').on('data', (chunk) => push('stdout', chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => push('stderr', chunk));
     const finish = (code, signal) => {
       clearTimeout(timer);
       this.active.delete(runId);
@@ -635,7 +648,7 @@ class Runner {
         output: stderr && stdout ? `${stdout}\n${stderr}` : stderr || stdout,
         timedOut,
         durationMs: Date.now() - active.startedAt,
-        truncated: stdout.length + stderr.length >= MAX_OUTPUT,
+        truncated: stdout.length + stderr.length >= limit,
         runId,
       };
       this.emit({ type: 'run-exit', run });
@@ -703,6 +716,7 @@ class Runner {
       let status;
       if (run.timedOut) status = 'timeout';
       else if (run.code !== 0) status = 'runtime-error';
+      else if (run.stdoutTruncated) status = 'output-limit';
       else if (!hasExpected) status = 'no-expected';
       else status = actual === expected ? 'passed' : 'wrong-answer';
       results.push({

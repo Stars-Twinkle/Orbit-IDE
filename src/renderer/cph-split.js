@@ -38,6 +38,7 @@
       passed: { cls: 'ac', label: 'AC' },
       'wrong-answer': { cls: 'wa', label: 'WA' },
       timeout: { cls: 'tle', label: 'TLE' },
+      'output-limit': { cls: 're', label: 'OLE' },
       'runtime-error': { cls: 're', label: 'RE' },
       'no-expected': { cls: 'ok', label: 'OK' },
       running: { cls: '', label: 'RUN' },

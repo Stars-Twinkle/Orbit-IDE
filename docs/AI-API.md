@@ -233,6 +233,8 @@ const state = await fetch(`${BASE}/v1/state`, { headers }).then((r) => r.json())
 | POST | `/v1/tests/run` | run | `{path?, cases?, timeoutMs?}` 编译一次并逐点评测 |
 | GET | `/v1/problems` | read | 最近一次编译诊断 |
 
+`/v1/tests/run` 的每条结果带 `status`：`passed` / `wrong-answer` / `timeout` / `runtime-error` / `output-limit`（stdout 超过 2 MB 上限）/ `no-expected`。
+
 返回示例（`/v1/run`）：
 
 ```json

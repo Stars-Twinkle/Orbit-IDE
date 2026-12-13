@@ -380,6 +380,7 @@ function registerAppProtocol() {
 }
 
 function createWindow() {
+  allowClose = false;
   const saved = settings.get('windowBounds', null) || {};
   const width = Math.min(Math.max(Number(saved.width) || 1440, 1120), 2560);
   const height = Math.min(Math.max(Number(saved.height) || 900, 700), 1600);
@@ -418,6 +419,8 @@ function createWindow() {
   });
   win.webContents.on('render-process-gone', (event, details) => {
     startupLog(`renderer gone reason=${details?.reason} exitCode=${details?.exitCode}`);
+    // 渲染进程已不可用，无法再走"确认关闭"流程，放行关闭以免窗口永远关不掉。
+    allowClose = true;
   });
   win.webContents.on('console-message', (event, level, message, line, sourceId) => {
     if (level >= 2) startupLog(`renderer console[${level}] ${message} (${sourceId}:${line})`);
@@ -447,20 +450,21 @@ function createWindow() {
   win.on('move', saveBoundsDebounced);
   win.on('maximize', () => broadcast('window:state', { maximized: true }));
   win.on('unmaximize', () => broadcast('window:state', { maximized: false }));
+  let confirmingClose = false;
   win.on('close', (event) => {
     if (allowClose || isQuitting) return;
     event.preventDefault();
+    if (confirmingClose) return;
+    confirmingClose = true;
     callRenderer('app.confirmClose', {}, 120_000)
       .then((canClose) => {
-        if (canClose) {
+        if (canClose === true && !win.isDestroyed()) {
           allowClose = true;
           win.close();
         }
       })
-      .catch(() => {
-        allowClose = true;
-        win.close();
-      });
+      .catch((error) => startupLog('Close cancelled: ' + error.message))
+      .finally(() => { confirmingClose = false; });
   });
   win.on('closed', () => {
     mainWindow = null;

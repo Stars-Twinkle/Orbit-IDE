@@ -967,20 +967,36 @@ function renderBreadcrumbs() {
   dom.breadcrumbs.append(hint);
 }
 
+const saveQueues = new Map();
+
 async function saveTab(tab, options = {}) {
   if (!tab?.model) return false;
-  const content = tab.model.getValue();
+  const model = tab.model;
+  const target = tab.path;
+  const version = model.getAlternativeVersionId();
+  const content = model.getValue();
+  const previous = saveQueues.get(target);
+  const write = (async () => {
+    if (previous) await previous.catch(() => {});
+    if (model.isDisposed() || tab.model !== model || tab.path !== target) return false;
+    await api.invoke('file:write', { path: target, content });
+    return true;
+  })();
+  saveQueues.set(target, write);
   try {
-    await api.invoke('file:write', { path: tab.path, content });
-    tab.savedVersion = tab.model.getAlternativeVersionId();
+    if (!await write || model.isDisposed() || tab.model !== model || tab.path !== target) return false;
+    tab.savedVersion = version;
     tab.content = content;
     tab.size = content.length;
-    if (tab.dirty) {
-      tab.dirty = false;
-      renderTabs();
-    }
+    // 写盘成功后即使编辑器里又产生了新改动也算保存成功：新内容由下一个排队任务负责，
+    // 调用方用 tab.dirty 判断"仍有未保存的修改"，避免把这种情况误报成保存失败。
+    tab.dirty = model.getAlternativeVersionId() !== version;
+    renderTabs();
+    updateWindowTitle();
+    if (saveQueues.get(target) !== write) return true;
     if (!options.silent) {
-      toast(`已保存 ${tab.name}`, 'success', 1600);
+      if (tab.dirty) toast(`已保存 ${tab.name}，仍有新的修改未保存`, 'warning', 2200);
+      else toast(`已保存 ${tab.name}`, 'success', 1600);
       setBuildStatus('已保存', 'ok');
       setTimeout(() => setBuildStatus('就绪'), 1800);
     }
@@ -988,6 +1004,8 @@ async function saveTab(tab, options = {}) {
   } catch (error) {
     toast(`保存失败：${error.message}`, 'error', 4500);
     return false;
+  } finally {
+    if (saveQueues.get(target) === write) saveQueues.delete(target);
   }
 }
 
@@ -1005,10 +1023,12 @@ async function saveAll(options = {}) {
     if (!ok) success = false;
   }
   if (!options.silent) {
-    if (success) toast(dirtyTabs.length ? `已保存 ${dirtyTabs.length} 个文件` : '没有需要保存的修改', 'success', 1800);
+    const stillDirty = state.tabs.some((tab) => tab.dirty);
+    if (success && stillDirty) toast('已保存，但仍有新的修改未保存', 'warning', 2200);
+    else if (success) toast(dirtyTabs.length ? `已保存 ${dirtyTabs.length} 个文件` : '没有需要保存的修改', 'success', 1800);
     else toast('部分文件保存失败', 'error');
   }
-  return success;
+  return success && !state.tabs.some((tab) => tab.dirty);
 }
 
 async function askSave(tab) {
@@ -1043,10 +1063,7 @@ async function closeTab(filePath, options = {}) {
   if (!options.force && tab.dirty) {
     const choice = await askSave(tab);
     if (choice === 'cancel') return false;
-    if (choice === 'save') {
-      const ok = await saveTab(tab);
-      if (!ok) return false;
-    }
+    if (choice === 'save' && tab.dirty) return false; // askSave 已完成写入
   }
   const index = state.tabs.indexOf(tab);
   if (tab.model) editorHost.disposeModel(tab);
@@ -1592,6 +1609,7 @@ function testVerdict(result, running) {
     passed: { className: 'ac', label: 'AC' },
     'wrong-answer': { className: 'wa', label: 'WA' },
     timeout: { className: 'tle', label: 'TLE' },
+    'output-limit': { className: 're', label: 'OLE' },
     'runtime-error': { className: 're', label: 'RE' },
     'no-expected': { className: 'ok', label: 'OK' },
     running: { className: 'run', label: 'RUN' },
@@ -1602,6 +1620,7 @@ function statusLabel(status) {
   return {
     passed: '通过',
     'wrong-answer': '答案错误',
+    'output-limit': '输出超限',
     'runtime-error': '运行错误',
     timeout: '超时',
     'no-expected': '运行成功',
@@ -1699,7 +1718,7 @@ function renderCaseList() {
       if (result) {
         const resultBlock = document.createElement('div');
         resultBlock.className = 'cph-result-block';
-        const stdoutClass = result.status === 'wrong-answer' ? 'fail' : 'pass';
+        const stdoutClass = result.passed ? 'pass' : 'fail';
         const stderrText = result.stderr || (result.timedOut ? '运行超时' : '');
         resultBlock.innerHTML = `
           <div class="cph-output-field">
@@ -2912,7 +2931,7 @@ async function confirmCloseApp() {
       done = true;
       resolve(value);
     };
-    showModal({
+    const modal = showModal({
       title: '退出 Orbit IDE？',
       subtitle: `${dirty.length} 个文件有未保存的修改。`,
       iconName: 'warning',
@@ -2933,6 +2952,7 @@ async function confirmCloseApp() {
         },
       ],
     });
+    if (!modal) finish(false);
   });
 }
 
@@ -3421,10 +3441,13 @@ function bindEvents() {
   api.on('workspace:changed', (payload) => applyWorkspacePayload(payload));
   api.on('workspace:file-changed', async ({ path: changedPath }) => {
     const tab = findTab(changedPath);
-    if (!tab || tab.dirty) return;
+    if (!tab?.model || tab.dirty || saveQueues.has(changedPath)) return;
+    const model = tab.model;
+    const version = model.getAlternativeVersionId();
     try {
       const file = await api.invoke('file:read', changedPath);
-      if (!tab.model) return;
+      if (tab.dirty || saveQueues.has(changedPath) || tab.model !== model ||
+          model.isDisposed() || model.getAlternativeVersionId() !== version) return;
       tab.model.setValue(file.content);
       tab.savedVersion = tab.model.getAlternativeVersionId();
       tab.dirty = false;
