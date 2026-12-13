@@ -612,10 +612,10 @@ function updateProblemsStatus() {
 
 function updateWindowTitle() {
   const tab = activeTab();
-  document.title = tab ? `${tab.dirty ? '●' : ''}${tab.name} — Orbit IDE` : 'Orbit IDE';
+  document.title = tab ? `${tab.dirty ? '● ' : ''}${tab.name} — Orbit IDE` : 'Orbit IDE';
 }
 
-/* ── 工作区 / 文件树 ────────────────────────────── */
+/* ── 工作区 / 文件树 ───────────────────────────── */
 
 function renderWorkspaceHeader() {
   if (!state.workspace) {
@@ -940,7 +940,7 @@ function renderBreadcrumbs() {
     if (index > 0) {
       const sep = document.createElement('span');
       sep.className = 'crumb-sep';
-      sep.textContent = '·';
+      sep.textContent = '›';
       dom.breadcrumbs.append(sep);
     }
     const span = document.createElement('span');
@@ -1147,7 +1147,7 @@ function renderProblems() {
   }
 }
 
-/* ── 编译器面板 ─────────────────────────────────── */
+/* ── 编译器面板 ────────────────────────────────── */
 
 function renderCompilers() {
   dom.compilerPanel.innerHTML = '';
@@ -1218,7 +1218,7 @@ function renderCompilers() {
         if (language.id === 'cpp' || language.id === 'c') {
           const compiler = state.compilers.find((item) => item.id === select.value);
           if (compiler?.standards?.length) {
-            toast(`已自动匹配 ${compiler.standards.length} 个 C++ 标准`, 'info', 2600);
+            toast(`自动匹配到 ${compiler.standards.length} 个 C++ 标准`, 'info', 2600);
           }
         }
       } catch (error) {
@@ -1465,7 +1465,7 @@ async function buildActive() {
   }
   openPanel('output');
   resetOutput(`正在编译 ${tab.name}…`, 'running');
-  setBuildStatus('编译器', 'busy');
+  setBuildStatus('编译中', 'busy');
   appendOutputLine(`▸ 编译 ${tab.path}`, 'out-meta');
   try {
     const build = await api.invoke('run:build', { path: tab.path });
@@ -1561,7 +1561,7 @@ function handleRunEvent(event) {
   }
 }
 
-/* ── 测试点 ────────────────────────────────────── */
+/* ── 测试点 ───────────────────────────────────── */
 
 async function loadTests() {
   if (!state.workspace) {
@@ -2308,7 +2308,7 @@ async function revokeTrusted(id) {
   }
 }
 
-/* ── 欢迎页 ─────────────────────────────────────── */
+/* ── 欢迎页 ────────────────────────────────────── */
 
 function renderWelcome() {
   if (activeTab()) {
@@ -2336,7 +2336,7 @@ function renderWelcome() {
         <div class="welcome-actions">
           <button class="btn primary" data-welcome="new-file">${icon('plus')} 新建文件</button>
           <button class="btn" data-welcome="open-folder">${icon('folder-open')} 打开文件夹</button>
-          <button class="btn ghost" data-welcome="switch-mode">${icon(mode === 'oi' ? 'code' : 'orbit')} 切换到${mode === 'oi' ? '开始' : 'OI'}模式</button>
+          <button class="btn ghost" data-welcome="switch-mode">${icon(mode === 'oi' ? 'code' : 'orbit')} 切换到${mode === 'oi' ? '开发' : 'OI'}模式</button>
         </div>
         <div class="welcome-shortcuts">
           <div class="ws-key"><kbd>F5</kbd> 编译并运行</div>
@@ -2619,7 +2619,7 @@ async function promptDelete(filePath, type = 'file') {
   }
 }
 
-/* ── 工作区 / 文件树 ────────────────────────────── */
+/* ── 工作区切换 ────────────────────────────────── */
 
 async function chooseWorkspace() {
   if (state.tabs.some((tab) => tab.dirty)) {
@@ -2668,7 +2668,7 @@ function showSettings() {
         <div class="setting-label"><b>自动换行</b><span>长行在编辑器宽度处折行</span></div>
         <div class="setting-control">
           <div class="seg-control" id="setWordWrap">
-            ${[['off', '关闭'], ['on', '开始']].map(([v, label]) => `<button data-value="${v}" class="${s.wordWrap === v ? 'active' : ''}">${label}</button>`).join('')}
+            ${[['off', '关闭'], ['on', '开启']].map(([v, label]) => `<button data-value="${v}" class="${s.wordWrap === v ? 'active' : ''}">${label}</button>`).join('')}
           </div>
         </div>
       </div>
@@ -3151,7 +3151,7 @@ function hideContextMenu() {
   dom.contextMenu.classList.remove('open');
 }
 
-/* ── 活动栏 / 侧边栏 ───────────────────────────── */
+/* ── 活动栏 / 侧边栏 ──────────────────────────── */
 
 function setActivity(view, options = {}) {
   state.activity = view;
@@ -3495,7 +3495,7 @@ function bindEvents() {
   window.addEventListener('online', () => {});
 }
 
-/* ── 渲染进程桥（供主进程 / AI 调用）─────────── */
+/* ── 渲染进程桥（供主进程 / AI 调用） ─────────── */
 
 async function handleRendererCall(action, payload) {
   switch (action) {
